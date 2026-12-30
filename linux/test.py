@@ -205,8 +205,8 @@ def window():
             t = ask("musicfolder"); w = wait(find, 30, 1); time.sleep(3); check("the system's folder window opens", w)
             if w:
                 subprocess.run(["xdotool", "windowfocus", "--sync", w], timeout=20, check=False)
-                if not KDE:  # KDE's starts in the home folder, and Return takes it. Here the first / opens the line to type in, which takes a moment
-                    subprocess.run(["xdotool", "key", "slash"]); time.sleep(1.5); subprocess.run(["xdotool", "type", "--delay", "150", (HOME + "/Tunes")[1:]]); time.sleep(1); shot("typed-%d" % go)
+                if not KDE:  # KDE's starts in the home folder, and Return takes it. Here / opens the line to type in, which takes a moment. The rest is pasted, because the window finishes words by itself while they are typed
+                    subprocess.run(["xdotool", "key", "slash"]); time.sleep(1.5); subprocess.run(["xclip", "-selection", "clipboard"], input=(HOME + "/Tunes")[1:], text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True); subprocess.run(["xdotool", "key", "ctrl+v"]); time.sleep(1); shot("typed-%d" % go)
                 time.sleep(1)
                 for _ in range(3):
                     if t.is_alive(): subprocess.run(["xdotool", "key", "Return"]); t.join(4)
@@ -257,10 +257,16 @@ def retroarch():
     r = call("emuget", id="retroarch"); check("RetroArch: download begins", not r.get("error"), r.get("error")); j = job("retroarch", 400); check("RetroArch: unpacked and installed", j["state"] == "done", j); print("   ", j.get("where"))
     r = call("coreget", sys="nes"); check("a core can be fetched", not r.get("error"), r.get("error"))
     j = wait(lambda: next((x for x in call("downloads")["list"] if x["kind"] == "core" and x["state"] in ("done", "failed")), None), 90, 1) or {}; check("and is put where RetroArch looks", j.get("state") == "done" and "/cores/" in j.get("where", ""), j); print("   ", j.get("where"))
-    st = call("store"); ids = [g["id"] for g in st.get("list", []) if g["sys"] == "nes" and g["kind"] not in ("info", "page")][:3]
-    for i in ids: call("storeget", id=i, agree=True)
+    shop = lambda: [g["id"] for g in call("store").get("list", []) if g["sys"] == "nes" and g["kind"] not in ("info", "page")]
+    wait(lambda: any(not i.startswith("gh-") for i in shop()), 60, 2); ids = shop(); asked, odd = 0, []
+    for i in ids:  # these machines share their connection, so GitHub may have had enough questions; then games from elsewhere do. Any other refusal is a mistake
+        why = call("storeget", id=i, agree=True).get("error"); print("    %s: %s" % (i, why or "asked for"), flush=True)
+        if not why: asked += 1
+        elif not i.startswith("gh-") or "enough questions" not in why: odd.append((i, why))
+        if asked == 3 or odd: break
+    check("the store hands out its games", asked and not odd, odd or "GitHub refused them all")
     wait(lambda: not any(x["state"] in ("active", "waiting", "working") for x in call("downloads")["list"]), 120, 1); quiet(60)
-    games = call("state")["games"]; check("store games arrive", len(games) > 0, (ids, [(x["what"], x["state"], x["error"]) for x in call("downloads")["list"]]))
+    games = call("state")["games"]; check("store games arrive", len(games) > 0, (ids[:5], [(x["what"], x["state"], x["error"]) for x in call("downloads")["list"]]))
     if games:
         g = games[0]
         for turn in range(6):
