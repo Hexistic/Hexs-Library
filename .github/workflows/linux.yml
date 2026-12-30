@@ -97,3 +97,20 @@ jobs:
       - run: |
           chmod +x Hexs-Library-x86_64.AppImage
           docker run --rm --privileged -v "$PWD:/w" -w /w ${{ matrix.image }} sh -ec '${{ matrix.get }} >/dev/null; python3 linux/test.py Hexs-Library-x86_64.AppImage shots basics'
+  publish:
+    # only for a commit whose message asks for it, and only with the very file that passed everything above
+    if: contains(github.event.head_commit.message, '[publish]')
+    needs: [build, ubuntu, fedora-kde, others]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: appimage
+      - run: |
+          sha256sum -c SHA256.txt
+          gh release create v3.1-linux-beta1 Hexs-Library-x86_64.AppImage --target "$GITHUB_SHA" --prerelease --title "Hex's Library 3.1 for Linux (beta)" --notes-file linux/release.md
+        env:
+          GH_TOKEN: ${{ github.token }}
