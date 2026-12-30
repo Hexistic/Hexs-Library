@@ -39,9 +39,13 @@ namespace HexsLibrary
         {
             string own; lock (App.Gate) own = what == "games" ? App.Data.gamePlace : App.Data.emuPlace;
             if (own != "") return own;
+#if LINUX
+            return Path.Combine(Os.Place, what == "games" ? "Games" : "Emulators");
+#else
             string cloud = Environment.GetEnvironmentVariable("OneDrive") ?? "", home = App.DataDir;
-            if (cloud != "" && (home + "\\").StartsWith(cloud.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Hex's Library");
+            if (cloud != "" && Os.Under(Os.In(home), cloud)) home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Hex's Library");
             return Path.Combine(home, what == "games" ? "Games" : "Emulators");
+#endif
         }
 
         public static bool Ours(string exe) { lock (App.Gate) return App.Data.installs.Any(i => i.exe.Equals(exe, StringComparison.OrdinalIgnoreCase)); }
@@ -66,6 +70,7 @@ namespace HexsLibrary
         {
             Release r;
             lock (gate) if (Known().TryGetValue(e.Id, out r) && Fresh(r, hours)) return r;
+            if (e.From == "") throw new UserError("Its makers offer no download that runs on every " + Os.Name + ". Have a look at the official site.");
             if (e.From == "dolphin") r = Dolphin(); else if (e.From == "retroarch") r = RetroArch(); else if (e.From == "scummvm") r = ScummVM(); else r = GitHub(e.From.Substring(7), e.Asset, e.Stamp);
             r.asked = DateTime.UtcNow.ToString("o");
             lock (gate)
@@ -120,15 +125,15 @@ namespace HexsLibrary
                 long size; long.TryParse(S(a, "size"), out size);
                 return new Release { version = Regex.Replace(tag, @"^v(?=\d)", ""), at = when, url = S(a, "browser_download_url"), file = name, size = size, hash = S(a, "digest").StartsWith("sha256:") ? S(a, "digest") : "", page = S(rel, "html_url") };
             }
-            throw new UserError("Its makers have no file for Windows in their newest releases. Have a look at the official site.");
+            throw new UserError("Its makers have no file for " + Os.Name + " in their newest releases. Have a look at the official site.");
         }
 
         static Release Dolphin()
         {
             var d = Ask("https://dolphin-emu.org/update/latest/beta/");
             object o; d.TryGetValue("artifacts", out o);
-            var a = o == null ? null : ((IEnumerable)o).OfType<Dictionary<string, object>>().FirstOrDefault(x => S(x, "system") == "Windows x64");
-            if (a == null) throw new UserError("Dolphin's site lists no version for Windows right now. Have a look at the official site.");
+            var a = o == null ? null : ((IEnumerable)o).OfType<Dictionary<string, object>>().FirstOrDefault(x => S(x, "system") == Os.Dolphin);
+            if (a == null) throw new UserError("Dolphin's site lists no version for " + Os.Name + " right now. Have a look at the official site.");
             string url = S(a, "url");
             return new Release { version = S(d, "shortrev"), at = S(d, "date"), url = url, file = url.Substring(url.LastIndexOf('/') + 1), size = Downloads.SizeOf(url), page = "https://dolphin-emu.org/download/" };
         }
@@ -139,11 +144,11 @@ namespace HexsLibrary
             var found = Regex.Matches(list, @"stable/(\d+\.\d+(?:\.\d+)?)/").Cast<Match>().Select(m => m.Groups[1].Value).Distinct().OrderByDescending(v => new Version(v)).ToList();
             foreach (var v in found.Take(3)) // a brand new folder can be there before its files are
             {
-                string url = "https://buildbot.libretro.com/stable/" + v + "/windows/x86_64/RetroArch.7z";
+                string url = "https://buildbot.libretro.com/stable/" + v + Os.RetroArch;
                 try { return new Release { version = v, url = url, file = "RetroArch.7z", size = Downloads.SizeOf(url), page = "https://www.retroarch.com/?page=platforms" }; }
                 catch (WebException e) { var r = e.Response as HttpWebResponse; if (r == null || r.StatusCode != HttpStatusCode.NotFound) throw; }
             }
-            throw new UserError("RetroArch's site lists no version for Windows right now. Have a look at the official site.");
+            throw new UserError("RetroArch's site lists no version for " + Os.Name + " right now. Have a look at the official site.");
         }
 
         static Release ScummVM()
@@ -171,7 +176,7 @@ namespace HexsLibrary
             lock (gate)
             {
                 if (checking || (DateTime.UtcNow - checkedAt).TotalSeconds < (now ? 60 : 600)) return;
-                if (!now && Emulators.All.All(e => { Release r; return Known().TryGetValue(e.Id, out r) && Fresh(r, 24); })) return;
+                if (!now && Emulators.All.All(e => { Release r; return e.From == "" || Known().TryGetValue(e.Id, out r) && Fresh(r, 24); })) return;
                 checking = true; checkedAt = DateTime.UtcNow; trouble = "";
             }
             ThreadPool.QueueUserWorkItem(_ =>
@@ -244,7 +249,7 @@ namespace HexsLibrary
                     bool there = i != null && File.Exists(i.exe);
                     return new
                     {
-                        id = e.Id, name = e.Name, dev = e.Dev, site = e.Site, also = e.Also, license = e.License, about = e.About, tips = e.Tips, compat = e.Compat, files = e.Files, late = e.Late, exe = e.Exe,
+                        id = e.Id, name = e.Name, dev = e.Dev, site = e.Site, also = e.Also, license = e.License, about = e.About, tips = e.Tips, compat = e.Compat, files = e.Files, late = e.Late, exe = e.Exe, none = e.From == "",
                         plays = e.Id == "retroarch" ? Systems.All.Where(s => s.Cores.Length > 0).Select(s => s.Id).ToArray() : e.Plays,
                         latest = r == null ? null : new { r.version, r.at, r.size, r.page, r.file, proof = r.hash != "", host = new Uri(r.url).Host },
                         ours = i == null ? null : new { i.dir, i.exe, i.version, i.at, missing = !there, update = there && r != null && Newer(i.version, r.version) },
@@ -320,9 +325,13 @@ namespace HexsLibrary
         }
         static bool Running(string exe)
         {
+#if LINUX
+            return Os.Running(exe);
+#else
             foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)))
                 using (p) try { if (p.MainModule.FileName.Equals(exe, StringComparison.OrdinalIgnoreCase)) return true; } catch (Exception) { }
             return false;
+#endif
         }
 
         public static void Finish(Job j, string file, string staging)
@@ -332,8 +341,16 @@ namespace HexsLibrary
             var e = Want(j.what);
             // The folder that holds the program is the one that matters; archives often wrap it in another.
             string exe = Directory.GetFiles(staging, e.Exe, SearchOption.AllDirectories).OrderBy(f => f.Length).FirstOrDefault();
+#if LINUX
+            if (exe == null && e.Exe.EndsWith(".AppImage")) // makers put the version in the name, which would change with every update
+            {
+                var images = Directory.GetFiles(staging, "*", SearchOption.AllDirectories).Where(f => f.EndsWith(".AppImage", StringComparison.OrdinalIgnoreCase)).ToList();
+                if (images.Count == 1) File.Move(images[0], exe = Path.Combine(Path.GetDirectoryName(images[0]), e.Exe));
+            }
+#endif
             if (exe == null) throw new BadFile("The download doesn't contain " + e.Exe + ", so nothing was installed. Its makers may have changed how it is packed; the official site can help.");
-            if (Downloads.Kind(Downloads.Head(exe)) != "exe") throw new BadFile(e.Exe + " in this download isn't a real program, so nothing was installed.");
+            if (!Downloads.Runs(exe)) throw new BadFile(e.Exe + " in this download isn't a real program, so nothing was installed.");
+            Os.Ready(exe);
             string root = Path.GetDirectoryName(exe);
             var i = Mine(e.Id);
             if (i != null) Closed(i, "updated");
@@ -367,7 +384,7 @@ namespace HexsLibrary
             j.note = extra ? "Installed next to the " + e.Name + " you already had" : was == null ? "Installed and connected" : "Up to date, with your settings kept";
         }
 
-        static bool Program(string rel) { string x = Path.GetExtension(rel).ToLowerInvariant(); return x == ".exe" || x == ".dll"; }
+        static bool Program(string rel) { return Os.Part(rel); }
         static string Line(string file, string rel) { var f = new FileInfo(Downloads.Long(file)); return f.Length + "|" + f.LastWriteTimeUtc.Ticks + "|" + rel; }
         static Dictionary<string, string> Listed(string id)
         {
@@ -414,7 +431,7 @@ namespace HexsLibrary
                 {
                     string at = Path.Combine(dir, k.Key);
                     if (!File.Exists(at)) continue;
-                    if (k.Key.StartsWith("cores\\", StringComparison.OrdinalIgnoreCase)) { lines.Add(k.Value); continue; } // cores were added separately and stay
+                    if (Os.IsCore(k.Key)) { lines.Add(k.Value); continue; } // cores were added separately and stay
                     if (k.Value == Line(at, k.Key)) { Move(at, Path.Combine(backup, k.Key)); saved.Add(k.Key); }
                 }
             }
@@ -459,7 +476,7 @@ namespace HexsLibrary
             bool left = Directory.Exists(dir);
             if (left && saves)
             {
-                Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(dir, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                Os.Recycle(dir);
                 left = Directory.Exists(dir);
             }
             lock (App.Gate)
@@ -485,31 +502,31 @@ namespace HexsLibrary
 
         static Dictionary<string, string> coreList;
         static DateTime coresAt = DateTime.MinValue;
-        static string CoreUrl(string core) { return "https://buildbot.libretro.com/nightly/windows/x86_64/latest/" + core + "_libretro.dll.zip"; }
+        static string CoreUrl(string core) { return Os.CoreSite + core + Os.Core + ".zip"; }
 
         /// Every core RetroArch's makers offer, with the checksum of its file.
         static Dictionary<string, string> CoreList()
         {
             lock (gate) if (coreList != null && (DateTime.UtcNow - coresAt).TotalMinutes < 30) return coreList;
             var d = new Dictionary<string, string>();
-            foreach (Match m in Regex.Matches(Encoding.UTF8.GetString(Downloads.Get("https://buildbot.libretro.com/nightly/windows/x86_64/latest/.index-extended")), @"^\S+ ([0-9a-f]{8}) ([\w\-+.]+)_libretro\.dll\.zip\r?$", RegexOptions.Multiline)) d[m.Groups[2].Value] = m.Groups[1].Value;
+            foreach (Match m in Regex.Matches(Encoding.UTF8.GetString(Downloads.Get(Os.CoreSite + ".index-extended")), @"^\S+ ([0-9a-f]{8}) ([\w\-+.]+)" + Regex.Escape(Os.Core) + @"\.zip\r?$", RegexOptions.Multiline)) d[m.Groups[2].Value] = m.Groups[1].Value;
             if (d.Count == 0) throw new UserError("RetroArch's list of cores couldn't be read. Try again later.");
             lock (gate) { coreList = d; coresAt = DateTime.UtcNow; }
             return d;
         }
 
-        static string RetroArchDir()
+        static string CoresDir()
         {
             string exe; lock (App.Gate) App.Data.emus.TryGetValue("retroarch", out exe);
             if (exe == null || !File.Exists(exe)) throw new UserError("Install or connect RetroArch first.");
-            return Path.GetDirectoryName(exe);
+            return Os.RaCores(exe)[0];
         }
 
         public static object Cores()
         {
             string exe; lock (App.Gate) App.Data.emus.TryGetValue("retroarch", out exe);
-            string dir = exe == null ? null : Path.Combine(Path.GetDirectoryName(exe), "cores");
-            var have = new HashSet<string>(dir != null && Directory.Exists(dir) ? Directory.GetFiles(dir, "*_libretro.dll").Select(f => Path.GetFileName(f).Replace("_libretro.dll", "")) : new string[0], StringComparer.OrdinalIgnoreCase);
+            string dir = exe == null ? null : Os.RaCores(exe)[0];
+            var have = new HashSet<string>(exe == null ? new string[0] : Os.RaCores(exe).Where(Directory.Exists).SelectMany(d => Directory.GetFiles(d, "*" + Os.Core)).Select(f => Path.GetFileName(f).Replace(Os.Core, "")), StringComparer.OrdinalIgnoreCase);
             // Some games only run in one core, which isn't the usual one for their console.
             string[][] own; lock (App.Gate) own = App.Data.games.Select(g => new[] { g.sys, Shop.Core(g) }).Where(x => x[1] != "").ToArray();
             return new { linked = exe != null && File.Exists(exe), dir = dir ?? "", list = Systems.All.Where(s => s.Cores.Length > 0).Select(s => new { sys = s.Id, name = s.Name, core = s.Cores.FirstOrDefault(have.Contains) ?? "", get = s.Cores[0], only = 0 })
@@ -520,21 +537,21 @@ namespace HexsLibrary
         {
             var sys = Systems.Get(sysId ?? "");
             if (sys == null || sys.Cores.Length == 0) throw new UserError("RetroArch has no core for that console.");
-            string dir = Path.Combine(RetroArchDir(), "cores");
+            string dir = CoresDir();
             Dictionary<string, string> list;
             try { list = CoreList(); } catch (WebException) { throw new UserError("Couldn't reach RetroArch's list of cores. Check that you're online and try again."); }
             string core = sys.Cores.FirstOrDefault(c => list.ContainsKey(c) && (string.IsNullOrEmpty(which) || c == which));
             if (core == null) throw new UserError("RetroArch's makers don't offer a core for this console right now.");
-            if (File.Exists(Path.Combine(dir, core + "_libretro.dll"))) throw new UserError("You already have that core.");
+            if (File.Exists(Path.Combine(dir, core + Os.Core))) throw new UserError("You already have that core.");
             string url = CoreUrl(core); long size = 0;
             try { size = Downloads.SizeOf(url); } catch (WebException) { }
-            Downloads.Add(new Job { kind = "core", what = core, title = core.Replace('_', ' ') + " core for " + sys.Name, sys = sys.Id, url = url, file = core + "_libretro.dll.zip", page = "https://docs.libretro.com/library/", hash = "crc32:" + list[core], size = size, to = dir });
+            Downloads.Add(new Job { kind = "core", what = core, title = core.Replace('_', ' ') + " core for " + sys.Name, sys = sys.Id, url = url, file = core + Os.Core + ".zip", page = "https://docs.libretro.com/library/", hash = "crc32:" + list[core], size = size, to = dir });
         }
 
         static void FinishCore(Job j, string staging)
         {
-            string name = j.what + "_libretro.dll", from = Path.Combine(staging, name), dir = Path.Combine(RetroArchDir(), "cores"), to = Path.Combine(dir, name);
-            if (!File.Exists(from) || Downloads.Kind(Downloads.Head(from)) != "exe") throw new BadFile("The download doesn't contain the core, so nothing was installed.");
+            string name = j.what + Os.Core, from = Path.Combine(staging, name), dir = CoresDir(), to = Path.Combine(dir, name);
+            if (!File.Exists(from) || !Downloads.Runs(from)) throw new BadFile("The download doesn't contain the core, so nothing was installed.");
             if (j.hash.StartsWith("crc32:"))
             {
                 if (Downloads.Crc32(File.ReadAllBytes(from)) != j.hash.Substring(6)) throw new BadFile("The core doesn't match the checksum its makers published, so it was thrown away. Press Retry to get it again.");
@@ -543,7 +560,7 @@ namespace HexsLibrary
             if (File.Exists(to)) { j.note = "You already had this core"; j.where = to; return; } // never replaced
             Move(from, to);
             var i = Mine("retroarch");
-            if (i != null && to.StartsWith(Path.GetFullPath(i.dir) + "\\", StringComparison.OrdinalIgnoreCase)) File.AppendAllText(ListOf("retroarch"), Line(to, "cores\\" + name) + "\r\n", Encoding.UTF8);
+            if (i != null && Os.Under(to, Path.GetFullPath(i.dir))) File.AppendAllText(ListOf("retroarch"), Line(to, to.Substring(Os.In(Path.GetFullPath(i.dir)).Length)) + "\r\n", Encoding.UTF8);
             Emulators.Forget();
             j.where = to; j.note = "Ready to play " + (Systems.Get(j.sys) == null ? "" : Systems.Get(j.sys).Name + " games");
         }
@@ -573,10 +590,14 @@ namespace HexsLibrary
                         if (dir == null) return new { place = Center.Place(what) };
                         if (!Path.IsPathRooted(dir)) throw new UserError("Choose a folder on this PC.");
                         dir = Path.GetFullPath(dir);
+#if LINUX
+                        if (dir == "/" || new[] { "/usr", "/etc", "/bin", "/lib", "/boot", "/dev", "/proc", "/sys", "/tmp" }.Any(w => Os.Under(Os.In(dir), w))) throw new UserError("That place belongs to the system. Choose an ordinary folder, such as one in your own files.");
+#else
                         string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows), pf = Environment.GetEnvironmentVariable("ProgramW6432") ?? "?", pf86 = Environment.GetEnvironmentVariable("ProgramFiles(x86)") ?? "?";
                         if (dir == Path.GetPathRoot(dir) || new[] { win, pf, pf86 }.Any(w => (dir + "\\").StartsWith(w + "\\", StringComparison.OrdinalIgnoreCase))) throw new UserError("Windows guards that place. Choose an ordinary folder, such as one in your own files.");
+#endif
                         try { Directory.CreateDirectory(dir); } catch (Exception e) { if (e is IOException || e is UnauthorizedAccessException) throw new UserError("That folder can't be used. Choose another."); throw; }
-                        if (!CanWrite(dir)) throw new UserError("Windows won't let me write to that folder. Choose another.");
+                        if (!CanWrite(dir)) throw new UserError(Os.Name + " won't let me write to that folder. Choose another.");
                         lock (Gate) if (what == "games") Data.gamePlace = dir; else Data.emuPlace = dir;
                         Save();
                         return new { place = dir };
@@ -592,7 +613,7 @@ namespace HexsLibrary
                     {
                         string f = Downloads.Where(Str(a, "id"));
                         if (f == "" || !File.Exists(f)) throw new UserError("The file has been moved or deleted.");
-                        if (!quiet) Process.Start("explorer.exe", "/select,\"" + f + "\"");
+                        if (!quiet) Os.Show(f);
                         return Ok;
                     }
 #if TEST

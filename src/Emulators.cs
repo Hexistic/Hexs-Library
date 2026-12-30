@@ -83,8 +83,8 @@ namespace HexsLibrary
         public static Sys FromFolder(string path, string root)
         {
             var dir = new DirectoryInfo(Path.GetDirectoryName(path));
-            string stop = (Path.GetDirectoryName(root) ?? "").TrimEnd('\\');
-            while (dir != null && !dir.FullName.TrimEnd('\\').Equals(stop, StringComparison.OrdinalIgnoreCase))
+            string stop = (Path.GetDirectoryName(root) ?? "").TrimEnd(Path.DirectorySeparatorChar);
+            while (dir != null && !dir.FullName.TrimEnd(Path.DirectorySeparatorChar).Equals(stop, StringComparison.OrdinalIgnoreCase))
             {
                 string n = dir.Name;
                 var byName = ByLibretro(n);
@@ -171,6 +171,9 @@ namespace HexsLibrary
                 About = "Plays classic adventure and role-playing games from their original files, by standing in for the programs they came with.",
                 Tips = "The Game Store has adventure games whose owners made them free. A game of your own shows up here when its folder holds an empty text file ending in .scummvm.", Compat = "https://www.scummvm.org/compatibility/" },
         };
+#if LINUX
+        static Emulators() { Os.Fit(All); }
+#endif
         public static Emu Get(string id) { return All.FirstOrDefault(e => e.Id == id); }
 
         // ---------- which emulator plays what ----------
@@ -201,10 +204,9 @@ namespace HexsLibrary
                 // Re-read at most every few seconds so freshly downloaded cores show up.
                 if (cores.TryGetValue(exe, out k) && (DateTime.UtcNow - k.Key).TotalSeconds < 5) return k.Value;
                 var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                string dir = Path.Combine(Path.GetDirectoryName(exe), "cores");
-                if (Directory.Exists(dir))
-                    foreach (var f in Directory.GetFiles(dir, "*_libretro.dll"))
-                        found.Add(Path.GetFileName(f).Replace("_libretro.dll", ""));
+                foreach (var dir in Os.RaCores(exe).Where(Directory.Exists))
+                    foreach (var f in Directory.GetFiles(dir, "*" + Os.Core))
+                        found.Add(Path.GetFileName(f).Replace(Os.Core, ""));
                 cores[exe] = new KeyValuePair<DateTime, HashSet<string>>(DateTime.UtcNow, found);
                 return found;
             }
@@ -218,7 +220,7 @@ namespace HexsLibrary
             if (sys == null) return null;
             var have = Cores(s.path);
             string must = Shop.Core(g), c = must != "" ? (have.Contains(must) ? must : null) : sys.Cores.FirstOrDefault(have.Contains);
-            return c == null ? null : Path.Combine(Path.GetDirectoryName(s.path), "cores", c + "_libretro.dll");
+            return c == null ? null : Os.RaCores(s.path).Select(d => Path.Combine(d, c + Os.Core)).FirstOrDefault(File.Exists) ?? Path.Combine(Os.RaCores(s.path)[0], c + Os.Core);
         }
 
         /// Everything that can start games: the connected emulators first, then the person's own extra setups.
@@ -311,12 +313,12 @@ namespace HexsLibrary
                 case "dolphin": return more + "-b " + (full ? "-C Dolphin.Display.Fullscreen=True " : "") + "-e " + file;
                 case "ppsspp": case "ares": case "mesen": return more + (full ? "--fullscreen " : "") + file;
                 case "rmg": return more + (full ? "--fullscreen " : "") + "--quit-after-emulation " + file;
-                case "snes9x": return more + (full ? "-fullscreen " : "") + file;
+                case "snes9x": return more + (full && Os.Id == "windows" ? "-fullscreen " : "") + file; // the Linux one remembers this by itself
                 case "duckstation": return more + "-batch " + (full ? "-fullscreen " : "") + "-- " + file;
                 case "pcsx2": return more + "-batch " + (full ? "-fullscreen " : "") + (Ending(g) == "elf" ? "-elf " : "-- ") + file;
                 case "flycast": return more + (full ? "-config window:fullscreen=yes " : "") + file;
                 case "stella": return more + (Center.Ours(s.path) ? "-baseinappdir " : "") + (full ? "-fullscreen 1 " : "") + file; // our own copy keeps its settings beside it
-                case "scummvm": return more + (full ? "--fullscreen " : "--no-fullscreen ") + "--path=\"" + Path.GetDirectoryName(g.path).TrimEnd('\\') + "\" --auto-detect";
+                case "scummvm": return more + (full ? "--fullscreen " : "--no-fullscreen ") + "--path=\"" + Path.GetDirectoryName(g.path).TrimEnd(Path.DirectorySeparatorChar) + "\" --auto-detect";
                 case "cemu": return more + (full ? "-f " : "") + "-g " + file;
                 default: return more + (full ? "-f " : "") + file; // melonDS, mGBA, Azahar
             }
@@ -324,6 +326,9 @@ namespace HexsLibrary
 
         // ---------- finding installed emulators ----------
 
+#if LINUX
+        public static Dictionary<string, string> Detect() { return Os.Detect(); }
+#else
         public static Dictionary<string, string> Detect()
         {
             var found = new Dictionary<string, string>();
@@ -363,6 +368,7 @@ namespace HexsLibrary
             }
             return found;
         }
+#endif
 
         // ---------- reading game folders from each emulator's own settings ----------
 
@@ -374,6 +380,17 @@ namespace HexsLibrary
             var dirs = new List<string>();
             try
             {
+#if LINUX
+                switch (id)
+                {
+                    case "dolphin": dirs.AddRange(Lines(@"^ISOPath\d+\s*=\s*(.+)$", Os.Setting(id, exe, "dolphin-emu/Dolphin.ini"))); break;
+                    case "mgba": dirs.AddRange(Lines(@"^lastDirectory\s*=\s*(.+)$", Os.Setting(id, exe, "mgba/config.ini"))); break;
+                    case "melonds": dirs.AddRange(Lines(@"^\s*LastROMFolder\s*=\s*[""']?(.+?)[""']?\s*$", Os.Setting(id, exe, "melonDS/melonDS.toml"), Os.Setting(id, exe, "melonDS/melonDS.ini"))); break;
+                    case "azahar": dirs.AddRange(Lines(@"gamedirs\\\d+\\path\s*=\s*""?(.+?)""?\s*$", Os.Setting(id, exe, "azahar-emu/qt-config.ini"))); break;
+                    case "retroarch": dirs.AddRange(Lines(@"^rgui_browser_directory\s*=\s*""(.+)""", Path.Combine(Os.RaHome(exe), "retroarch.cfg")).Select(d => Os.RaPath(exe, d))); break;
+                    case "cemu": Cemu(dirs, Os.Setting(id, exe, "Cemu/settings.xml"), Os.CemuDisk(exe)); break;
+                }
+#else
                 switch (id)
                 {
                     case "dolphin":
@@ -406,6 +423,7 @@ namespace HexsLibrary
                         }
                         break;
                 }
+#endif
             }
             catch (XmlException) { }
             catch (IOException) { }
@@ -413,13 +431,25 @@ namespace HexsLibrary
             string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             foreach (var raw in dirs)
             {
-                string d = raw.Trim().Replace(@"\\", @"\").Replace('/', '\\').TrimEnd('\\');
+                string d = Os.Neat(raw);
                 // Never import a whole drive or the whole user folder just because it was the last place browsed.
                 if (d.Length < 4 || d.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || !Path.IsPathRooted(d) || !Directory.Exists(d)) continue;
-                if (d.Equals(home, StringComparison.OrdinalIgnoreCase)) continue;
+                if (d.Equals(home, StringComparison.OrdinalIgnoreCase) || !Os.Fine(d)) continue;
                 App.AddFolder(d);
             }
         }
+
+#if LINUX
+        static void Cemu(List<string> dirs, string settings, string disk)
+        {
+            if (!File.Exists(settings)) return;
+            var x = new XmlDocument { XmlResolver = null };
+            x.Load(settings);
+            foreach (XmlNode n in x.SelectNodes("//GamePaths/Entry")) dirs.Add(n.InnerText);
+            var mlc = x.SelectSingleNode("//mlc_path");
+            dirs.Add(Path.Combine(mlc != null && mlc.InnerText.Trim() != "" ? mlc.InnerText.Trim() : disk, "usr/title/00050000"));
+        }
+#endif
 
         static IEnumerable<string> Lines(string pattern, params string[] files)
         {

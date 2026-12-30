@@ -99,7 +99,7 @@ const acts={
   wishcatdrop:b=>pop('Delete this category?','<p>Only the category goes. The games in it stay on your wishlist.</p>','Delete',async()=>{const r=await api('wishcatdrop',{id:b.dataset.id});if(r)filter({cat:''});return r}),
   wishkeep:async b=>{const t=wish(b.dataset.id).title;if(await api('wishkeep',{id:b.dataset.id}))say(`${t} stays on your wishlist.`)},
   wishmove:b=>{const w=wish(b.dataset.id),l=w.found.map(byId).filter(Boolean);if(l.length<2)return move(w,l[0]?.id||w.found[0]);
-    pop('Which copy should get it?',`<p>You have more than one ${esc(w.title)}. Your notes and details go to the one you pick.</p><label class="f">Copy<select name="game">${l.map(g=>opt(g.id,`${g.title}${g.region?' ('+g.region+')':''}, ${g.path.split('\\').pop()}`)).join('')}</select></label>`,'Move',f=>move(w,f.game))},
+    pop('Which copy should get it?',`<p>You have more than one ${esc(w.title)}. Your notes and details go to the one you pick.</p><label class="f">Copy<select name="game">${l.map(g=>opt(g.id,`${g.title}${g.region?' ('+g.region+')':''}, ${g.path.split(LINUX?'/':'\\').pop()}`)).join('')}</select></label>`,'Move',f=>move(w,f.game))},
   wishforget:()=>{const id=here();pop('Remove this from the game\'s page?','<p>The wishlist date and notes go. The game stays in your library.</p>','Remove',()=>api('wishforget',{id}))},
 };
 /// For a museum page about a game that isn't in the library.

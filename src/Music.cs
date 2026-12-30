@@ -506,12 +506,11 @@ namespace HexsLibrary
                         string dir = Str(a, "path") ?? PickFolder("Choose a folder that holds your soundtracks");
                         if (dir == null) return State();
                         if (!Directory.Exists(dir)) throw new UserError("That folder doesn't exist.");
-                        dir = Path.GetFullPath(dir);
-                        if (dir.Length > 3) dir = dir.TrimEnd('\\');
+                        dir = Os.Bare(Path.GetFullPath(dir));
                         lock (Gate)
                         {
                             if (!Data.musicFolders.Contains(dir, StringComparer.OrdinalIgnoreCase)) Data.musicFolders.Add(dir);
-                            Data.musicSkip.RemoveAll(f => f.StartsWith(dir.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)); // asked for again
+                            Data.musicSkip.RemoveAll(f => Os.Under(f, dir)); // asked for again
                             Data.musicV++;
                         }
                         Save();
@@ -524,7 +523,7 @@ namespace HexsLibrary
                         string dir = Str(a, "path") ?? "";
                         Data.musicFolders.RemoveAll(f => f.Equals(dir, StringComparison.OrdinalIgnoreCase));
                         // Its tracks go too, unless another folder also holds them. Playlists remember them in case the folder comes back.
-                        Func<string, string, bool> under = (f, d) => f.StartsWith(d.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+                        Func<string, string, bool> under = Os.Under;
                         if (dir != "") Data.tracks.RemoveAll(t => under(t.path, dir) && !Data.musicFolders.Any(f => under(t.path, f)));
                         Data.musicV++;
                     }

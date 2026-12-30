@@ -164,7 +164,7 @@ namespace HexsLibrary
             List<string> folders; List<Game> past;
             lock (App.Gate) { folders = App.Data.folders.ToList(); past = App.Data.past.Where(g => !g.hidden && (only == null || only.Contains(g.id))).ToList(); }
             var away = folders.Where(f => !Directory.Exists(f)).ToList();
-            Func<Game, string> root = g => away.FirstOrDefault(f => g.path.StartsWith(f.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
+            Func<Game, string> root = g => away.FirstOrDefault(f => Os.Under(g.path, f));
             if (only == null)
                 foreach (var f in away)
                 {
@@ -248,7 +248,7 @@ namespace HexsLibrary
                 }
                 return null;
             }
-            catch (UnauthorizedAccessException) { return "Windows won't let me read its file. Check who may open it, in its properties."; }
+            catch (UnauthorizedAccessException) { return Os.Name + " won't let me read its file. Check who may open it, in its properties."; }
             catch (IOException e) { return "Its file can't be read: " + e.Message; }
         }
         static string Size(long b) { return b >= 1 << 20 ? (b / 1048576.0).ToString("0.#") + " MB" : Math.Max(1, b / 1024) + " KB"; }
@@ -509,7 +509,7 @@ namespace HexsLibrary
         static bool Alike(Emu e, string path)
         {
             Func<string, string> bare = s => Regex.Replace(s.ToLowerInvariant(), "[^a-z0-9]", "");
-            string f = bare(Path.GetFileNameWithoutExtension(path)), a = bare(e.Id), b = bare(Path.GetFileNameWithoutExtension(e.Exe));
+            string f = bare(Os.Stem(path)), a = bare(e.Id), b = bare(Path.GetFileNameWithoutExtension(e.Exe));
             return f.Contains(a.Substring(0, Math.Min(4, a.Length))) || b.StartsWith(f) || f.StartsWith(b.Substring(0, Math.Min(4, b.Length)));
         }
 
@@ -730,14 +730,14 @@ namespace HexsLibrary
             if (File.Exists(Disk(was))) throw new UserError("Its own file is back, so there is nothing to mend. Rescan the library.");
             if (!Unclaimed(file)) throw new UserError("That file is already in your library with play time or notes of its own. Choose another.");
             string dir = Path.GetDirectoryName(file); bool added = false;
-            lock (App.Gate) if (!App.Data.folders.Any(f => (dir + "\\").StartsWith(f.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))) added = true;
+            lock (App.Gate) if (!App.Data.folders.Any(f => Os.Under(Os.In(dir), f))) added = true;
             if (added) App.AddFolder(dir);
             Scanner.Scan();
             string id = App.Hash(file.ToLowerInvariant()); Game now;
             lock (App.Gate) now = App.Data.games.FirstOrDefault(g => g.id == id);
             if (now == null || now.sys != was.sys)
             {
-                if (added) { lock (App.Gate) App.Data.folders.RemoveAll(f => f.Equals(dir.Length > 3 ? dir.TrimEnd('\\') : dir, StringComparison.OrdinalIgnoreCase)); Scanner.Scan(); }
+                if (added) { lock (App.Gate) App.Data.folders.RemoveAll(f => f.Equals(Os.Bare(dir), StringComparison.OrdinalIgnoreCase)); Scanner.Scan(); }
                 App.Save();
                 throw new UserError(now == null ? "That file isn't a game I know how to play, so nothing was changed." : "That file is a " + now.sysName + " game, and " + was.title + " is for " + was.sysName + ". Nothing was changed.");
             }
@@ -764,7 +764,8 @@ namespace HexsLibrary
 
         static object Connect(Issue i, string exe)
         {
-            if (!File.Exists(exe) || !exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) throw new UserError("That isn't a program file.");
+            if (!File.Exists(exe) || !Os.IsProgram(exe)) throw new UserError("That isn't a program file.");
+            Os.Ready(exe);
             exe = Path.GetFullPath(exe);
             lock (App.Gate) { var s = App.Data.setups.FirstOrDefault(x => x.id == i.key); if (s != null) s.path = exe; else App.Data.emus[i.key] = exe; }
             Emulators.Forget(); App.Save(); Again("emus", null);
@@ -787,7 +788,7 @@ namespace HexsLibrary
                         string how = Str(a, "how") ?? "", path = Str(a, "path");
                         if (path == null && how == "pick") path = PickFile("Find the game's file", "Any file|*.*");
                         if (path == null && how == "folder") path = PickFolder("Choose where these games are now");
-                        if (path == null && how == "emupick") path = PickFile("Show me the emulator's program", "Programs|*.exe");
+                        if (path == null && how == "emupick") path = PickFile("Show me the emulator's program", Os.Programs);
                         return Health.Fix(Str(a, "id") ?? "", how, path, Str(a, "yes") == "True", Strings(a, "ids"));
                     }
             }

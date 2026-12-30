@@ -243,7 +243,7 @@ namespace HexsLibrary
                     bool plain = e is UserError;
                     if (e is BadFile) Quietly(() => { File.Delete(Part(j)); j.got = 0; });
                     if (!plain) App.Log(e);
-                    Set(j, "failed", "", plain ? e.Message : Full(e) ? "There isn't enough room on the disk. Free some up, then press Retry." : e is UnauthorizedAccessException ? "Windows wouldn't let me write to " + j.to + ". Choose another folder." : "Something went wrong: " + e.Message);
+                    Set(j, "failed", "", plain ? e.Message : Full(e) ? "There isn't enough room on the disk. Free some up, then press Retry." : e is UnauthorizedAccessException ? Os.Name + " wouldn't let me write to " + j.to + ". Choose another folder." : "Something went wrong: " + e.Message);
                 }
             }
             finally
@@ -255,7 +255,7 @@ namespace HexsLibrary
             }
         }
 
-        static bool Full(Exception e) { int c = e.HResult & 0xFFFF; return e is IOException && (c == 112 || c == 39); }
+        static bool Full(Exception e) { int c = e.HResult & 0xFFFF; return e is IOException && (c == 112 || c == 39 || Os.Id == "linux" && c == 28); }
 
         // The only places files are fetched from. Every hop of a redirect has to be one of these, over HTTPS.
         static readonly Regex Hosts = new Regex(@"^(github\.com|api\.github\.com|(release-assets|objects|raw|user-images|private-user-images)\.githubusercontent\.com|dolphin-emu\.org|dl\.dolphin-emu\.org|buildbot\.libretro\.com|hh3\.gbdev\.io|([\w\-]+\.)*archive\.org|hbb1\.oscwii\.org|wiiu\.cdn\.fortheusers\.org|www\.mamedev\.org|downloads\.scummvm\.org)\z", RegexOptions.IgnoreCase);
@@ -314,7 +314,7 @@ namespace HexsLibrary
 
         static void Fetch(Job j, Live l)
         {
-            string root = Path.GetPathRoot(Path.GetFullPath(Dir));
+            string root = Os.Disk(Path.GetFullPath(Dir));
             if (j.size > 0 && Room(root) < j.size * 3 + (200L << 20)) throw new UserError("There isn't enough room on " + root + " for this. Free some up, then press Retry.");
             for (int tries = 0; ; )
             {
@@ -429,13 +429,15 @@ namespace HexsLibrary
                 j.proven = 1;
             }
             string kind = Kind(Head(f.FullName));
-            if (j.kind != "game" && kind != "zip" && kind != "7z") { f.Delete(); throw new UserError("What arrived isn't the archive it should be, so it was thrown away. Press Retry, or look at the official site."); }
+            if (j.kind != "game" && kind != "zip" && kind != "7z" && kind != "appimage") { f.Delete(); throw new UserError("What arrived isn't the archive it should be, so it was thrown away. Press Retry, or look at the official site."); }
         }
 
         public static byte[] Head(string path, int most = 0x200)
         {
             using (var s = File.OpenRead(path)) { var b = new byte[most]; int n = 0, r; while (n < most && (r = s.Read(b, n, most - n)) > 0) n += r; if (n < most) Array.Resize(ref b, n); return b; }
         }
+        /// Whether a file is a real program, or a part of one, for this kind of computer.
+        public static bool Runs(string file) { string k = Kind(Head(file)); return k == (Os.Id == "linux" ? "elf" : "exe") || k == "appimage"; }
         /// What a file is, going by its contents and not its name.
         public static string Kind(byte[] h)
         {
@@ -443,12 +445,24 @@ namespace HexsLibrary
             if (h[0] == 'P' && h[1] == 'K' && h[2] == 3 && h[3] == 4) return "zip";
             if (h.Length > 5 && h[0] == '7' && h[1] == 'z' && h[2] == 0xBC && h[3] == 0xAF && h[4] == 0x27 && h[5] == 0x1C) return "7z";
             if (h[0] == 'M' && h[1] == 'Z') return "exe";
+#if LINUX
+            if (h.Length > 19 && h[0] == 0x7F && h[1] == 'E' && h[2] == 'L' && h[3] == 'F' && h[5] == 1 && (h[18] == 0x3E || h[18] == 3) && h[19] == 0) return h[8] == 'A' && h[9] == 'I' && h[10] == 2 ? "appimage" : "elf"; // programs for this kind of computer, and not for a console
+#endif
             return "";
         }
 
         /// Has Microsoft Defender look at a file. True when it did and found nothing; false when it isn't there to ask.
         public static bool Scan(string path)
         {
+#if LINUX
+            foreach (var tool in new[] { "clamdscan", "clamscan" }.Select(Os.Which).Where(x => x != null))
+            {
+                string words; int got = Tool(tool, (tool.EndsWith("clamdscan") ? "--fdpass " : "--max-filesize=2000M --max-scansize=2000M ") + "--no-summary \"" + path + "\"", 300000, out words);
+                if (got == 1) { Quietly(() => File.Delete(path)); throw new UserError("ClamAV found something harmful in this file, so it was deleted and nothing was installed."); }
+                if (got == 0) return true;
+            }
+            return false;
+#else
             string at = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), @"Microsoft\Windows Defender\Platform"), exe = null;
             try { if (Directory.Exists(at)) exe = Directory.GetDirectories(at).OrderByDescending(d => d, StringComparer.OrdinalIgnoreCase).Select(d => Path.Combine(d, "MpCmdRun.exe")).FirstOrDefault(File.Exists); } catch (UnauthorizedAccessException) { }
             exe = exe ?? Path.Combine(Environment.GetEnvironmentVariable("ProgramW6432") ?? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Windows Defender\MpCmdRun.exe");
@@ -458,6 +472,7 @@ namespace HexsLibrary
             catch (System.ComponentModel.Win32Exception) { return false; }
             if (code == 2 && !said.Contains("hr = 0x")) { Quietly(() => File.Delete(path)); throw new UserError("Microsoft Defender found something harmful in this file, so it was deleted and nothing was installed."); }
             return code == 0;
+#endif
         }
 
         /// Runs one of Windows' own tools out of sight.
@@ -488,7 +503,7 @@ namespace HexsLibrary
             if (Directory.Exists(into)) Directory.Delete(into, true);
             Directory.CreateDirectory(into);
             string kind = Kind(Head(archive));
-            if (kind == "zip") Unzip(archive, into); else if (kind == "7z") Un7z(archive, into); else throw new UserError("This kind of archive can't be opened.");
+            if (kind == "zip") Unzip(archive, into); else if (kind == "7z") Un7z(archive, into); else if (kind == "appimage") File.Copy(archive, Path.Combine(into, "program.AppImage")); else throw new UserError("This kind of archive can't be opened.");
             foreach (var x in new DirectoryInfo(into).EnumerateFileSystemInfos("*", SearchOption.AllDirectories))
                 if ((x.Attributes & FileAttributes.ReparsePoint) != 0) throw Unsafe();
         }
@@ -503,7 +518,7 @@ namespace HexsLibrary
             var bits = name.Split('/').Where(b => b != "" && b != ".").ToArray();
             foreach (var b in bits)
                 if (b == ".." || b.EndsWith(" ") || b.EndsWith(".") || b.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || Regex.IsMatch(b, @"^(con|prn|aux|nul|com\d|lpt\d)(\.|\z)", RegexOptions.IgnoreCase)) throw Unsafe();
-            return string.Join("\\", bits);
+            return string.Join(Path.DirectorySeparatorChar.ToString(), bits);
         }
 
         static void Unzip(string archive, string into)
@@ -515,7 +530,7 @@ namespace HexsLibrary
                     if (z.Entries.Count > MostFiles || z.Entries.Sum(e => e.Length) > MostBytes) throw new UserError("This archive unpacks to far more than it should, so it was refused.");
                     var all = z.Entries.Select(e => new { e, rel = Inside(e.FullName) }).ToList(); // every name is checked before anything is written
                     long total = 0;
-                    string root = Path.GetFullPath(into).TrimEnd('\\') + "\\";
+                    string root = Os.In(Path.GetFullPath(into));
                     foreach (var x in all)
                     {
                         if ((x.e.ExternalAttributes >> 16 & 0xF000) == 0xA000) throw Unsafe(); // a link
@@ -536,8 +551,43 @@ namespace HexsLibrary
             catch (InvalidDataException) { throw Damaged(); }
             catch (IOException e) { if (Full(e) || e is PathTooLongException) throw; throw Damaged(); }
         }
-        public static string Long(string p) { return p.Length < 240 || p.StartsWith(@"\\") ? p : @"\\?\" + p; }
+        public static string Long(string p) { return Os.Id == "linux" || p.Length < 240 || p.StartsWith(@"\\") ? p : @"\\?\" + p; }
 
+#if LINUX
+        static void Un7z(string archive, string into)
+        {
+            string root = Os.In(Path.GetFullPath(into)); long total = 0; int count = 0;
+            try
+            {
+                using (var z = SharpCompress.Archives.SevenZip.SevenZipArchive.Open(archive))
+                {
+                    foreach (var e in z.Entries)
+                    {
+                        if (++count > MostFiles || (total += e.Size) > MostBytes) throw new UserError("This archive unpacks to far more than it should, so it was refused.");
+                        if (!string.IsNullOrEmpty(e.LinkTarget)) throw Unsafe();
+                        Inside(e.Key ?? "");
+                    }
+                    if (count == 0) throw Damaged();
+                    total = 0;
+                    using (var r = z.ExtractAllEntries())
+                        while (r.MoveToNextEntry())
+                        {
+                            string to = Path.GetFullPath(Path.Combine(root, Inside(r.Entry.Key ?? "")));
+                            if (!to.StartsWith(root, StringComparison.Ordinal)) { if (r.Entry.IsDirectory) continue; throw Unsafe(); }
+                            if (r.Entry.IsDirectory) { Directory.CreateDirectory(to); continue; }
+                            Directory.CreateDirectory(Path.GetDirectoryName(to));
+                            using (var from = r.OpenEntryStream()) using (var f = new FileStream(to, FileMode.CreateNew))
+                            {
+                                var b = new byte[65536]; int n;
+                                while ((n = from.Read(b, 0, b.Length)) > 0) { f.Write(b, 0, n); total += n; if (total > MostBytes) throw new UserError("This archive unpacks to far more than it should, so it was refused."); }
+                            }
+                        }
+                }
+            }
+            catch (IOException e) { if (Full(e)) throw; throw Damaged(); }
+            catch (Exception e) { if (e is UserError || e is UnauthorizedAccessException) throw; throw Damaged(); } // the unpacker has many ways of saying so
+        }
+#else
         static void Un7z(string archive, string into)
         {
             string tar = Path.Combine(Environment.SystemDirectory, "tar.exe"), said;
@@ -552,6 +602,7 @@ namespace HexsLibrary
             if (said.Split('\n').Any(n => n.StartsWith("l") || n.StartsWith("h"))) throw Unsafe();
             if (Tool(tar, "-xf \"" + archive + "\" -C \"" + into + "\"", 600000, out said) != 0) throw Damaged();
         }
+#endif
 
         public static string Crc32(byte[] b)
         {

@@ -133,9 +133,10 @@ namespace HexsLibrary
                     {
                         var emu = Emulators.Get(Str(a, "id"));
                         if (emu == null) throw new UserError("Unknown emulator.");
-                        string exe = Str(a, "path") ?? PickFile("Find " + emu.Exe, emu.Name + "|" + emu.Exe + "|Programs|*.exe");
+                        string exe = Str(a, "path") ?? PickFile("Find " + Os.Wanted(emu), Os.Filter(emu));
                         if (exe == null) return State();
-                        lock (Gate) Data.emus[emu.Id] = Program(exe);
+                        exe = Program(exe);
+                        lock (Gate) Data.emus[emu.Id] = exe;
                         Emulators.ImportFolders(emu.Id, exe);
                         Save();
                         Background("Reading games from " + emu.Name, Scanner.Refresh);
@@ -161,12 +162,12 @@ namespace HexsLibrary
                         Background("Reading games from " + s.name, Scanner.Refresh);
                         return State();
                     }
-                case "pickprogram": return new { path = PickFile("Choose the emulator's program", "Programs|*.exe") ?? "" };
+                case "pickprogram": return new { path = PickFile("Choose the emulator's program", Os.Programs) ?? "" };
                 case "pickcore":
                     {
                         string ra = Str(a, "near") ?? "";
-                        string dir = ra != "" && File.Exists(ra) ? Path.Combine(Path.GetDirectoryName(ra), "cores") : "";
-                        return new { path = PickFile("Choose a RetroArch core", "RetroArch cores|*_libretro.dll", dir) ?? "" };
+                        string dir = ra != "" && File.Exists(ra) ? Os.RaCores(ra)[0] : "";
+                        return new { path = PickFile("Choose a RetroArch core", "RetroArch cores|*" + Os.Core, dir) ?? "" };
                     }
                 case "savesetup":
                     {
@@ -185,7 +186,7 @@ namespace HexsLibrary
                         string path = Program(Str(a, "path"));
                         var systems = Strings(a, "systems").Where(s => Systems.Get(s) != null).Distinct().ToList();
                         if (kind == "custom" && systems.Count == 0) throw new UserError("Pick at least one console it plays.");
-                        if (core != "" && (!File.Exists(core) || !core.EndsWith("_libretro.dll", StringComparison.OrdinalIgnoreCase))) throw new UserError("That isn't a RetroArch core.");
+                        if (core != "" && (!File.Exists(core) || !core.EndsWith(Os.Core, StringComparison.OrdinalIgnoreCase))) throw new UserError("That isn't a RetroArch core.");
                         lock (Gate)
                         {
                             var s = Data.setups.FirstOrDefault(x => x.id == id);
@@ -224,7 +225,7 @@ namespace HexsLibrary
                         if (!Directory.Exists(dir)) throw new UserError("That folder doesn't exist.");
                         AddFolder(dir);
                         Save();
-                        Background("Reading " + Path.GetFileName(dir.TrimEnd('\\')), Scanner.Refresh);
+                        Background("Reading " + Path.GetFileName(dir.TrimEnd(Path.DirectorySeparatorChar)), Scanner.Refresh);
                         return State();
                     }
                 case "removefolder":
@@ -412,7 +413,7 @@ namespace HexsLibrary
                     {
                         string f = Game.Disk(Find(Str(a, "id")).path);
                         if (!File.Exists(f)) throw new UserError("The file has been moved or deleted.");
-                        if (!quiet) Process.Start("explorer.exe", "/select,\"" + f + "\"");
+                        if (!quiet) Os.Show(f);
                         return Ok;
                     }
                 case "addlink":
@@ -456,7 +457,7 @@ namespace HexsLibrary
                         string f = Find(Str(a, "id")).manual;
                         if (f == "" || !File.Exists(f)) throw new UserError("The manual has been moved or deleted.");
                         if (!IsPdf(f)) throw new UserError("That isn't a PDF.");
-                        if (!quiet) Process.Start(f);
+                        if (!quiet) Os.Open(f);
                         return Ok;
                     }
                 case "help":
@@ -469,7 +470,7 @@ namespace HexsLibrary
                         else url = HelpAddress(site, Str(a, "title"), Str(a, "system"), Str(a, "part"));
                         if (url == "") throw new UserError("There is no link saved for that.");
                         url = WebAddress(url);
-                        if (!quiet) Process.Start(url); // opens in the person's usual browser
+                        if (!quiet) Os.Open(url); // opens in the person's usual browser
                         return new { url };
                     }
                 case "launch":
@@ -532,7 +533,8 @@ namespace HexsLibrary
 
         static string Program(string exe)
         {
-            if (string.IsNullOrEmpty(exe) || !File.Exists(exe) || !exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) throw new UserError("That isn't a program file.");
+            if (string.IsNullOrEmpty(exe) || !File.Exists(exe) || !Os.IsProgram(exe)) throw new UserError("That isn't a program file.");
+            Os.Ready(exe);
             return Path.GetFullPath(exe);
         }
 

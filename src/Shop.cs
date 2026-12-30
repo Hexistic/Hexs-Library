@@ -448,7 +448,7 @@ namespace HexsLibrary
                 File.Copy(from, part, true);
                 File.Move(part, to);
             }
-            bool under; lock (App.Gate) under = App.Data.folders.Any(f => (to + "\\").StartsWith(f.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
+            bool under; lock (App.Gate) under = App.Data.folders.Any(f => Os.Under(Os.In(to), f));
             if (!under) App.AddFolder(place);
             j.where = to;
             Scanner.Scan();

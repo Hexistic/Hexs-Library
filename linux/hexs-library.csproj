@@ -1,0 +1,75 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Linux build. It uses the same source as Windows (src), with the files in this folder standing in for what only Windows has. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <AssemblyName>hexs-library</AssemblyName>
+    <RootNamespace>HexsLibrary</RootNamespace>
+    <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <DebugType>none</DebugType>
+    <!-- old ways of asking the internet, and code that only one of the two systems reaches -->
+    <NoWarn>$(NoWarn);SYSLIB0014;CS0162;CS0429;CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../src/*.cs" />
+    <Compile Include="*.cs" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
+    <PackageReference Include="SharpCompress" Version="0.42.1" />
+    <PackageReference Include="Microsoft.ICU.ICU4C.Runtime" Version="72.1.0.3" />
+    <RuntimeHostConfigurationOption Include="System.Globalization.AppLocalIcu" Value="72.1.0.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="hex.png" LogicalName="hex.png" />
+    <EmbeddedResource Include="../src/ui/index.html" LogicalName="index.html" />
+    <EmbeddedResource Include="../src/ui/app.css" LogicalName="app.css" />
+    <EmbeddedResource Include="../src/ui/app.js" LogicalName="app.js" />
+    <EmbeddedResource Include="../src/ui/judge.js" LogicalName="judge.js" />
+    <EmbeddedResource Include="../src/ui/museum.js" LogicalName="museum.js" />
+    <EmbeddedResource Include="../src/ui/museum.css" LogicalName="museum.css" />
+    <EmbeddedResource Include="../src/ui/roulette.js" LogicalName="roulette.js" />
+    <EmbeddedResource Include="../src/ui/roulette.css" LogicalName="roulette.css" />
+    <EmbeddedResource Include="../src/ui/wishlist.js" LogicalName="wishlist.js" />
+    <EmbeddedResource Include="../src/ui/wishlist.css" LogicalName="wishlist.css" />
+    <EmbeddedResource Include="../src/ui/people.js" LogicalName="people.js" />
+    <EmbeddedResource Include="../src/ui/compare.js" LogicalName="compare.js" />
+    <EmbeddedResource Include="../src/ui/music.js" LogicalName="music.js" />
+    <EmbeddedResource Include="../src/ui/news.js" LogicalName="news.js" />
+    <EmbeddedResource Include="../src/ui/more.css" LogicalName="more.css" />
+    <EmbeddedResource Include="../src/ui/store.js" LogicalName="store.js" />
+    <EmbeddedResource Include="../src/ui/center.js" LogicalName="center.js" />
+    <EmbeddedResource Include="../src/ui/downloads.js" LogicalName="downloads.js" />
+    <EmbeddedResource Include="../src/ui/platform.css" LogicalName="platform.css" />
+    <EmbeddedResource Include="../src/ui/aims.js" LogicalName="aims.js" />
+    <EmbeddedResource Include="../src/ui/health.js" LogicalName="health.js" />
+    <EmbeddedResource Include="../src/ui/foryou.js" LogicalName="foryou.js" />
+    <EmbeddedResource Include="../src/ui/showcase.js" LogicalName="showcase.js" />
+    <EmbeddedResource Include="../src/ui/plus.css" LogicalName="plus.css" />
+    <EmbeddedResource Include="../src/ui/cinema.js" LogicalName="cinema.js" />
+    <EmbeddedResource Include="../src/ui/characters.js" LogicalName="characters.js" />
+    <EmbeddedResource Include="../src/ui/cinema.css" LogicalName="cinema.css" />
+    <EmbeddedResource Include="../src/museum/characters.tsv" LogicalName="characters.tsv" />
+    <EmbeddedResource Include="../src/museum/trailers.tsv" LogicalName="trailers.tsv" />
+    <EmbeddedResource Include="../src/museum/series.tsv" LogicalName="series.tsv" />
+    <EmbeddedResource Include="../src/museum/adventures.tsv" LogicalName="adventures.tsv" />
+    <EmbeddedResource Include="../src/museum/carts.tsv" LogicalName="carts.tsv" />
+    <EmbeddedResource Include="../src/museum/arduboy.tsv" LogicalName="arduboy.tsv" />
+    <EmbeddedResource Include="../src/store.tsv" LogicalName="store.tsv" />
+    <EmbeddedResource Include="../src/permits.tsv" LogicalName="permits.tsv" />
+    <EmbeddedResource Include="../src/arcade.tsv" LogicalName="arcade.tsv" />
+    <EmbeddedResource Include="../src/brews.tsv" LogicalName="brews.tsv" />
+    <EmbeddedResource Include="../src/achievements.tsv" LogicalName="achievements.tsv" />
+    <EmbeddedResource Include="../src/museum/museum.tsv" LogicalName="museum.tsv" />
+    <EmbeddedResource Include="../src/museum/covers.tsv" LogicalName="covers.tsv" />
+    <EmbeddedResource Include="../src/nsfw/tf.js" LogicalName="tf.js" />
+    <EmbeddedResource Include="../src/nsfw/model.js" LogicalName="model.js" />
+    <EmbeddedResource Include="../src/nsfw/weights.bin" LogicalName="weights.bin" />
+  </ItemGroup>
+</Project>

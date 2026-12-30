@@ -13,12 +13,16 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
+#if !LINUX
 using System.Windows.Forms;
+#endif
 
 [assembly: AssemblyTitle("Hex's Library")]
 [assembly: AssemblyProduct("Hex's Library")]
 [assembly: AssemblyVersion("3.1.0.0")]
+#if !LINUX
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2")]
+#endif
 
 namespace HexsLibrary
 {
@@ -46,18 +50,28 @@ namespace HexsLibrary
             return new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         }
 
+#if !LINUX
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+#endif
 
         [STAThread]
         static int Main(string[] args)
         {
+#if LINUX
+            Os.Begin();
+#else
             SetProcessDPIAware();
             Application.EnableVisualStyles();
+#endif
             ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
             ServicePointManager.DefaultConnectionLimit = 8;
+#if LINUX
+            DataDir = Os.DataDir;
+#else
             DataDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data");
             if (!CanWrite(AppDomain.CurrentDomain.BaseDirectory))
                 DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Hex's Library");
+#endif
             bool window = true;
             for (int i = 0; i < args.Length; i++)
             {
@@ -70,8 +84,14 @@ namespace HexsLibrary
                 Directory.CreateDirectory(Path.Combine(DataDir, "look"));
                 string portFile = Path.Combine(DataDir, "port.txt");
                 bool first;
+#if LINUX
+                using (var mutex = Os.Alone(DataDir))
+                {
+                    first = mutex != null;
+#else
                 using (var mutex = new Mutex(true, "HexsLibrary-" + Hash(DataDir.ToLowerInvariant()), out first))
                 {
+#endif
                     if (!first)
                     {
                         if (window && File.Exists(portFile)) OpenWindow(File.ReadAllText(portFile).Trim());
@@ -81,7 +101,7 @@ namespace HexsLibrary
                     token = Guid.NewGuid().ToString("N");
                     foreach (var f in new[] { "index.html", "app.css", "app.js", "judge.js", "museum.js", "museum.css", "roulette.js", "roulette.css", "wishlist.js", "wishlist.css", "people.js", "compare.js", "music.js", "news.js", "more.css", "store.js", "center.js", "downloads.js", "platform.css", "aims.js", "health.js", "foryou.js", "showcase.js", "plus.css", "cinema.js", "characters.js", "cinema.css" })
                         using (var s = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(f), Encoding.UTF8))
-                            pages["/" + (f == "index.html" ? "" : f)] = Encoding.UTF8.GetBytes(s.ReadToEnd().Replace("%TOKEN%", token).Replace("%VERSION%", Assembly.GetExecutingAssembly().GetName().Version.ToString(2)));
+                            pages["/" + (f == "index.html" ? "" : f)] = Encoding.UTF8.GetBytes(s.ReadToEnd().Replace("%TOKEN%", token).Replace("%OS%", Os.Id).Replace("%VERSION%", Assembly.GetExecutingAssembly().GetName().Version.ToString(2)));
                     File.Delete(LookPath("bg-draft"));
                     File.Delete(LookPath("me-draft"));
                     Play.Recover();
@@ -106,7 +126,11 @@ namespace HexsLibrary
             }
             catch (Exception ex)
             {
+#if LINUX
+                if (window) Os.Alarm(ex.Message);
+#else
                 if (window) MessageBox.Show(ex.Message, "Hex's Library could not start");
+#endif
                 else Console.Error.WriteLine(ex);
                 return 1;
             }
@@ -140,6 +164,9 @@ namespace HexsLibrary
         static void OpenWindow(string p)
         {
             string url = "http://localhost:" + p + "/";
+#if LINUX
+            Os.Window(url);
+#else
             foreach (var root in new[] { Environment.GetEnvironmentVariable("ProgramFiles(x86)"), Environment.GetEnvironmentVariable("ProgramFiles") })
             {
                 foreach (var rel in new[] { @"Microsoft\Edge\Application\msedge.exe", @"Google\Chrome\Application\chrome.exe" })
@@ -152,6 +179,7 @@ namespace HexsLibrary
                 }
             }
             Process.Start(url);
+#endif
         }
 
         // ---------- saved data ----------
@@ -394,8 +422,7 @@ namespace HexsLibrary
 
         public static void AddFolder(string dir)
         {
-            dir = Path.GetFullPath(dir);
-            if (dir.Length > 3) dir = dir.TrimEnd('\\');
+            dir = Os.Bare(Path.GetFullPath(dir));
             lock (Gate)
                 if (!Data.folders.Contains(dir, StringComparer.OrdinalIgnoreCase)) Data.folders.Add(dir);
         }
@@ -488,6 +515,7 @@ namespace HexsLibrary
             if (ext == "" || Systems.Shared.Contains(ext) || Systems.All.Any(s => s.Ext.Contains(ext))) settle.Change(6000, Timeout.Infinite);
         }
 
+#if !LINUX
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
@@ -574,5 +602,6 @@ namespace HexsLibrary
                     return d.ShowDialog(o) == DialogResult.OK ? d.SelectedPath : null;
             });
         }
+#endif
     }
 }

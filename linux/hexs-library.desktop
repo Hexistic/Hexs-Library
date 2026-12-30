@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Hex's Library
+Comment=One place for all your emulator games
+Exec=hexs-library
+Icon=hexs-library
+Terminal=false
+Categories=Game;Emulator;

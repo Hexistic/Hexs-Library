@@ -1,5 +1,7 @@
 'use strict';
 const TOKEN=document.documentElement.dataset.token,$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+// What the program calls things on the system it runs on.
+const LINUX=document.documentElement.dataset.os=='linux',GUARD=LINUX?'ClamAV':'Microsoft Defender';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 
 // id: [short label, strip colour, case width/height, strip text colour]
@@ -342,7 +344,7 @@ function emulators(){
   <section class="panel stack"><h2>Pictures and details</h2><p class="soft">${gs.length?[noart?`${n1(noart,'game')} without a cover`:'Every game has a cover',noinfo?`${n1(noinfo,'game')} without details`:'every game has details'].join(', ')+'.':'These arrive once you have games.'} Covers and release facts come from the public libretro collection on GitHub. Descriptions and museum pages come from Wikipedia and Wikimedia, so the names of your games are sent there to look them up.</p>
   <div class="set"><button class="btn" data-do="art" data-k="art" ${dis||(gs.length?'':'disabled')}>Look for pictures</button><button class="btn" data-do="info" data-k="info" ${dis||(gs.length?'':'disabled')}>Look up details</button></div>
   <div><label class="check"><input type="checkbox" data-set="autoArt" ${S.autoArt?'checked':''}> Get covers and screenshots for new games</label><label class="check"><input type="checkbox" data-set="castArt" ${S.castArt?'checked':''}> Show characters' pictures from their Wikipedia articles</label><label class="check"><input type="checkbox" data-set="autoInfo" ${S.autoInfo?'checked':''}> Look up details for new games</label><label class="check"><input type="checkbox" data-set="fullscreen" ${S.fullscreen?'checked':''}> Start games in full screen</label></div></section>
-  <section class="set"><button class="btn" data-do="shortcut">Put a shortcut on my desktop</button><p class="soft">Arrow keys or a controller move around, Enter or A opens, Escape or B goes back, / jumps to search. Version ${esc(document.documentElement.dataset.version)}</p></section>`;
+  <section class="set"><button class="btn" data-do="shortcut">${LINUX?'Add it to my apps menu and desktop':'Put a shortcut on my desktop'}</button><p class="soft">Arrow keys or a controller move around, Enter or A opens, Escape or B goes back, / jumps to search. Version ${esc(document.documentElement.dataset.version)}</p></section>`;
 }
 
 function duplicates(){
@@ -463,7 +465,7 @@ const acts={...MUSEUM.acts,...ROULETTE.acts,...WISHLIST.acts,...PEOPLE.acts,...C
   addfolder:()=>{sample=false;return api('addfolder')},removefolder:b=>api('removefolder',{path:S.folders[+b.dataset.i].path}),
   art:async()=>{const c=()=>sum(S.games,g=>(g.art=='box')+(g.shot>0)+(g.titleShot>0)),a=c();if(!await api('art'))return;await quiet();const n=c()-a;say(S.artNote||(n?`Found ${n1(n,'new picture')}.`:'Nothing new turned up.'))},
   info:async()=>{const c=()=>sum(S.games,g=>!!g.dev+!!g.genre+!!g.date),a=c();if(!await api('info'))return;await quiet();abouts={};say(S.infoNote||(c()>a?'Found new details.':'Nothing new turned up.'))},
-  shortcut:async()=>{if(await api('shortcut'))say("Done. Look for Hex's Library on your desktop.")},
+  shortcut:async()=>{if(await api('shortcut'))say(LINUX?"Done. Look for Hex's Library in your apps menu.":"Done. Look for Hex's Library on your desktop.")},
   // customize
   tune:()=>{draft={...S.look,shows:SHOWCASE.copy()};tune();$('#myname').focus()},pickme:()=>choose('me'),pickbg:()=>choose('bg'),
   dropme:()=>{draft.meDraft=draft.meV=0;tune();redo()},dropbg:()=>{draft.bgDraft=draft.bgV=0;draft.bgOn=false;tune();redo()},

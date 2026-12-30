@@ -92,7 +92,7 @@ namespace HexsLibrary
                             parts.Add(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(g.path), line.Trim())));
                 foreach (var g in inFolder.Where(g => !parts.Contains(g.path))) now[g.id] = g;
             }
-            if (ra != null) Playlists(Path.GetDirectoryName(ra), old, now);
+            if (ra != null) Playlists(ra, old, now);
             var past = KeepHistory(old, now);
             LocalArt(now.Values, ra);
             lock (App.Gate)
@@ -141,7 +141,7 @@ namespace HexsLibrary
 
         static bool Under(string path, string root)
         {
-            return path.StartsWith(root.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+            return Os.Under(path, root);
         }
 
         static Game Read(FileInfo f, string root, Dictionary<string, Game> old)
@@ -210,7 +210,7 @@ namespace HexsLibrary
         static readonly Dictionary<string, bool> marked = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase); // only used while shelving
         static bool InScumm(FileInfo f, string root)
         {
-            for (var d = f.Directory; d != null && (d.FullName + "\\").StartsWith(root.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase); d = d.Parent)
+            for (var d = f.Directory; d != null && Os.Under(Os.In(d.FullName), root); d = d.Parent)
             {
                 bool yes;
                 if (!marked.TryGetValue(d.FullName, out yes)) { try { yes = d.GetFiles("*.scummvm").Length > 0; } catch (IOException) { } catch (UnauthorizedAccessException) { } marked[d.FullName] = yes; }
@@ -233,9 +233,9 @@ namespace HexsLibrary
             for (int i = 0; i < n; i++) if (b[i] < 32 && b[i] != 9 && b[i] != 10 && b[i] != 13) return false;
             return n > 0;
         }
-        static void Playlists(string raDir, Dictionary<string, Game> old, Dictionary<string, Game> now)
+        static void Playlists(string ra, Dictionary<string, Game> old, Dictionary<string, Game> now)
         {
-            string dir = Path.Combine(raDir, "playlists");
+            string dir = Path.Combine(Os.RaHome(ra), "playlists");
             if (!Directory.Exists(dir)) return;
             var json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
             foreach (var file in Directory.GetFiles(dir, "*.lpl"))
@@ -250,13 +250,13 @@ namespace HexsLibrary
                     var it = o as Dictionary<string, object>;
                     if (it == null) continue;
                     string path = Text(it, "path"), label = Text(it, "label"), core = Text(it, "core_path");
-                    if (path.StartsWith(@":\")) path = raDir + path.Substring(1);
+                    path = Os.RaPath(ra, path);
                     string disk = Game.Disk(path);
                     if (disk == "" || disk.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || !File.Exists(disk)) continue;
                     string id = App.Hash(path.ToLowerInvariant());
                     Game g;
                     if (core == "DETECT") core = "";
-                    if (core.StartsWith(@":\")) core = raDir + core.Substring(1);
+                    core = Os.RaPath(ra, core);
                     if (now.TryGetValue(id, out g)) { lock (App.Gate) g.core = core; continue; }
                     string db = Text(it, "db_name");
                     if (db.EndsWith(".lpl", StringComparison.OrdinalIgnoreCase)) db = db.Substring(0, db.Length - 4);
@@ -313,11 +313,9 @@ namespace HexsLibrary
 
         static void LocalArt(IEnumerable<Game> games, string ra)
         {
-            string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), roam = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
             string dolphin;
             lock (App.Gate) App.Data.emus.TryGetValue("dolphin", out dolphin);
-            var dolphinCovers = new List<string> { docs + @"\Dolphin Emulator\Cache\GameCovers", roam + @"\Dolphin Emulator\Cache\GameCovers" };
-            if (dolphin != null) dolphinCovers.Insert(0, Path.GetDirectoryName(dolphin) + @"\User\Cache\GameCovers");
+            var dolphinCovers = Os.DolphinCovers(dolphin);
 
             foreach (var g in games)
             {
@@ -327,7 +325,7 @@ namespace HexsLibrary
                 if (ra != null && sys != null)
                 {
                     string stem = Path.GetFileNameWithoutExtension(Game.Disk(g.path));
-                    tries.Add(Path.Combine(Path.GetDirectoryName(ra), "thumbnails", sys.Libretro, "Named_Boxarts", stem.Replace('&', '_') + ".png"));
+                    tries.Add(Path.Combine(Os.RaHome(ra), "thumbnails", sys.Libretro, "Named_Boxarts", stem.Replace('&', '_') + ".png"));
                 }
                 if (dolphin != null && (g.sys == "gc" || g.sys == "wii"))
                 {
