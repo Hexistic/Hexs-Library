@@ -101,6 +101,7 @@ FAKE = '#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done > "$HOME/said-$(b
 def shot(name):
     f = SHOTS + "/" + name + ".jpg"
     if KDE:
+        if os.environ.get("KWIN_HOW") != "gl": return
         subprocess.run(["spectacle", "-b", "-n", "-f", "-o", "/tmp/shot.png"], timeout=30, capture_output=True, check=False)
         if os.path.exists("/tmp/shot.png"): subprocess.run(["magick", "/tmp/shot.png", "-quality", "45", f], check=False); os.remove("/tmp/shot.png")
     else: subprocess.run(["import", "-window", "root", "-quality", "45", f], check=False)
@@ -199,12 +200,12 @@ def window():
         w = wait(find, 30, 1); time.sleep(3); check("the system's folder window opens", w)
         if w:
             subprocess.run(["xdotool", "windowfocus", "--sync", w], timeout=20, check=False)
-            if KDE: subprocess.run(["xdotool", "key", "ctrl+a"])
-            subprocess.run(["xdotool", "type", "--delay", "60", HOME + "/Tunes"]); time.sleep(1)
+            if not KDE: subprocess.run(["xdotool", "type", "--delay", "60", HOME + "/Tunes"])  # KDE's starts in the home folder, and Return takes it
+            time.sleep(1)
             for _ in range(3):
                 if t.is_alive(): subprocess.run(["xdotool", "key", "Return"]); t.join(4)
         if t.is_alive(): subprocess.run(["import", "-window", "root", SHOTS + "/typing.png"]); close(t)
-        m = call("music").get("folders", []); check("the chosen folder arrives", len(m) == 1 and m[0]["path"].rstrip("/") == HOME + "/Tunes", (m, dict(got).get("error")))
+        m = call("music").get("folders", []); check("the chosen folder arrives", len(m) == 1 and m[0]["path"].rstrip("/") == HOME + ("" if KDE else "/Tunes"), (m, dict(got).get("error")))
         if KDE: os.remove("/tmp/typing")
         write(HOME + "/Pictures/box.png", base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mP8z4APMOGVHVwAMJ8BD3UFrHkAAAAASUVORK5CYII=")); write(HOME + "/Pictures/notes.txt", "x")
         t = ask("pickpicture")
@@ -263,7 +264,7 @@ def retroarch():
             if x.returncode: break
         shot("retroarch"); check("and keeps running", g["id"] in s["playing"], s.get("launchNote"))
         if g["id"] in s["playing"]: check("an open emulator isn't removed", "is open" in call("emuremove", id="retroarch").get("error", ""))
-        subprocess.run("pkill -x retroarch", shell=True); wait(lambda: not call("state")["playing"], 20); g = [x for x in call("state")["games"] if x["id"] == g["id"]][0]; check("its play time is counted", g["seconds"] > 15, g["seconds"])
+        subprocess.run("pkill -f _libretro.so", shell=True); wait(lambda: not call("state")["playing"], 20); g = [x for x in call("state")["games"] if x["id"] == g["id"]][0]; check("its play time is counted", g["seconds"] > 15, g["seconds"])
     r = call("emuremove", id="retroarch", saves=False); check("it can be removed, leaving its saves", not r.get("error") and r.get("left"), r)
     stop(p)
 

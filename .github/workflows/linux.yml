@@ -54,34 +54,25 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    container:
-      image: fedora:latest
-      options: --privileged --shm-size=1g
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox]
+        include:
+          - browser: chromium
+            parts: window retroarch
+          - browser: firefox
+            parts: window
     steps:
-      - run: |
-          cat /etc/fedora-release
-          # the whole desktop, as people get it, and then what the tests need
-          dnf -yq install @kde-desktop-environment >/dev/null || dnf -yq install @kde-desktop >/dev/null
-          for p in kdialog zenity dolphin spectacle fuse-libs fuse3 xdg-utils firefox pipewire-jack-audio-connection-kit-libs clamav; do rpm -q $p >/dev/null && echo "comes with $p" || echo "does not come with $p"; done
-          dnf -yq install git-core python3 procps-ng sudo libcap ${{ matrix.browser }} spectacle dbus-daemon xorg-x11-server-Xvfb xdotool ImageMagick desktop-file-utils >/dev/null
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: appimage
-      - run: |
-          chmod +x Hexs-Library-x86_64.AppImage
-          useradd -m tester && echo 'tester ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/tester && chown -R tester . && mkdir -p /run/user/1000 && chown tester /run/user/1000 && chmod 700 /run/user/1000 && chmod 666 /dev/fuse
-          runuser -u tester -- env XDG_RUNTIME_DIR=/run/user/1000 sh linux/kde.sh ${{ matrix.browser }} ${{ matrix.browser == 'chromium' && 'window retroarch' || 'window' }}
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: shots-fedora-${{ matrix.browser }}
-          path: shots
-          if-no-files-found: ignore
+      - name: Pretend to have a graphics card
+        run: |
+          sudo modprobe vgem || { sudo apt-get update -q; sudo apt-get install -yq "linux-modules-extra-$(uname -r)" >/dev/null; sudo modprobe vgem; } || true
+          sudo modprobe vkms || true
+          ls -l /dev/dri || true
+      - run: docker run --rm --privileged --shm-size=1g -v /dev/dri:/dev/dri -v "$PWD:/w" -w /w fedora:latest bash linux/kde-fedora.sh ${{ matrix.browser }} ${{ matrix.parts }}
   others:
     needs: build
     runs-on: ubuntu-24.04
