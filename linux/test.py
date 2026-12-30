@@ -181,7 +181,11 @@ def basics():
 
 def window():
     root = shelf(); browser = os.environ.get("BROWSER_NAME", "")
-    write(HOME + "/bin/none", "x"); p = start()
+    write(HOME + "/bin/none", "x"); more = {}; answers = HOME + "/answers.txt"
+    if not KDE:  # writes down what the folder window answered, so that a slip of the typing can be told from a mistake of the app
+        real = shutil.which("zenity"); write(HOME + "/listen/zenity", '#!/bin/sh\nout=$("%s" "$@"); code=$?\nprintf "%%s\\n" "$code $out" >> "%s"\nprintf "%%s\\n" "$out"\nexit $code\n' % (real, answers), 0o755)
+        more = {"PATH": HOME + "/listen:" + os.environ["PATH"]}
+    p = start(**more)
     check("it starts", up())
     ok = wait(lambda: "Hex's Library" in windows(), 60, 1); time.sleep(6); check("a window opens in " + browser, ok, windows()); shot("window-" + browser); print("   windows:", windows().replace("\n", ", "))
     call("addfolder", path=root); quiet(120); time.sleep(4); shot("shelf-" + browser)
@@ -195,16 +199,22 @@ def window():
         if KDE:  # once where KWin draws it, to see that it shows; then on the other screen, where keys can be pressed
             t = ask("musicfolder"); seen = wait(lambda: "Choose a folder" in windows(), 30, 1); time.sleep(3); shot("picker-wayland"); check("KDE's folder window opens on Wayland", seen, windows()); close(t)
             write("/tmp/typing", "x")
-        os.makedirs(HOME + "/Tunes", exist_ok=True); t = ask("musicfolder")
+        os.makedirs(HOME + "/Tunes", exist_ok=True)
         find = lambda: subprocess.run("xdotool search --onlyvisible --name 'Choose a folder' | tail -1", shell=True, capture_output=True, text=True).stdout.strip()
-        w = wait(find, 30, 1); time.sleep(3); check("the system's folder window opens", w)
-        if w:
-            subprocess.run(["xdotool", "windowfocus", "--sync", w], timeout=20, check=False)
-            if not KDE: subprocess.run(["xdotool", "type", "--delay", "60", HOME + "/Tunes"])  # KDE's starts in the home folder, and Return takes it
-            time.sleep(1)
-            for _ in range(3):
-                if t.is_alive(): subprocess.run(["xdotool", "key", "Return"]); t.join(4)
-        if t.is_alive(): subprocess.run(["import", "-window", "root", SHOTS + "/typing.png"]); close(t)
+        for go in range(1 if KDE else 3):
+            t = ask("musicfolder"); w = wait(find, 30, 1); time.sleep(3); check("the system's folder window opens", w)
+            if w:
+                subprocess.run(["xdotool", "windowfocus", "--sync", w], timeout=20, check=False)
+                if not KDE:  # KDE's starts in the home folder, and Return takes it. Here the first / opens the line to type in, which takes a moment
+                    subprocess.run(["xdotool", "key", "slash"]); time.sleep(1.5); subprocess.run(["xdotool", "type", "--delay", "150", (HOME + "/Tunes")[1:]]); time.sleep(1); shot("typed-%d" % go)
+                time.sleep(1)
+                for _ in range(3):
+                    if t.is_alive(): subprocess.run(["xdotool", "key", "Return"]); t.join(4)
+            if t.is_alive(): shot("still-open"); close(t)
+            if KDE: break
+            said = open(answers).read().strip().split("\n")[-1] if os.path.exists(answers) else "nothing"; print("   wanted %s, the window answered: %s" % (HOME + "/Tunes", said), flush=True)
+            if said.rstrip("/") == "0 " + HOME + "/Tunes": break
+            check("a folder that isn't there is refused", got.get("error") or not said.startswith("0 "), (said, dict(got).get("error")))  # the typing slipped, so once more
         m = call("music").get("folders", []); check("the chosen folder arrives", len(m) == 1 and m[0]["path"].rstrip("/") == HOME + ("" if KDE else "/Tunes"), (m, dict(got).get("error")))
         if KDE: os.remove("/tmp/typing")
         write(HOME + "/Pictures/box.png", base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mP8z4APMOGVHVwAMJ8BD3UFrHkAAAAASUVORK5CYII=")); write(HOME + "/Pictures/notes.txt", "x")
