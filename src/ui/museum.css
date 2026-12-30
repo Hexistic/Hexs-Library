@@ -7,7 +7,7 @@
 .entry{display:grid;gap:22px;padding:clamp(14px,4vh,44px) 0 0}.entry h1{font-size:clamp(36px,5vw,62px)}
 .entry p{font:400 21px/1.45 var(--serif);max-width:44ch;margin-top:12px;color:var(--soft)}.entry .one{max-width:620px}.museum .one input{min-height:50px;font-size:17px;flex:1 1 220px}.museum .one .btn{min-height:50px}
 .museum .stand .hang{display:flex;align-items:flex-end;justify-content:center;max-width:100%}
-.hang{display:contents}.stand .hang,.lit .hang,.fan .hang{display:flex;align-items:flex-end;justify-content:center;width:100%}
+.hang{display:contents}.stand .hang,.lit .hang,.fan .hang{display:flex;align-items:flex-end;justify-content:center;width:100%}.stand .hang,.museum .stand .hang{height:100%;align-items:center}.stand .hang .boxed{width:100%;height:100%;max-height:none;object-fit:contain;border-radius:0}
 .hang .boxed{display:block;max-width:100%;max-height:190px;border-radius:3px 4px 0 0;animation:in .3s}
 .fan .hang{width:auto;flex:0 0 auto}.fan .hang .boxed{max-height:112px}
 .own{display:block;font-size:14px;color:var(--mark)}
@@ -46,7 +46,7 @@
 /* ---------- words ---------- */
 .prose{display:grid;gap:15px;max-width:72ch;font:400 18px/1.68 var(--serif)}.prose h3{margin-top:12px}
 .walls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:36px 46px;align-items:start}
-.wall{display:grid;gap:12px;align-content:start}.wall>h3{border-bottom:3px solid var(--accent);padding-bottom:8px}
+.wall{display:grid;gap:12px;align-content:start}.wall>h3{border-bottom:1px solid var(--edge2);padding-bottom:8px}
 .says{list-style:none;margin:0;padding:0;display:grid;gap:18px}.says p{font:400 17px/1.6 var(--serif);max-width:68ch}
 .cites{display:flex;gap:3px 14px;flex-wrap:wrap;margin-top:5px;font:13px/1.5 var(--text)}
 .cite{color:var(--soft);font:inherit;text-align:left;min-height:24px}button.cite{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}button.cite:hover{color:var(--mark);text-decoration-color:currentColor}
@@ -84,7 +84,7 @@
 
 /* ---------- on this day ---------- */
 .today .head{position:relative}.today .btn .calicon{width:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.cal{position:absolute;right:0;top:calc(100% + 10px);z-index:2;width:min(344px,100%);display:grid;gap:10px;padding:14px;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:var(--rad);box-shadow:0 22px 44px -12px #000c;animation:in .14s ease-out;scroll-margin:80px 0 16px}
+.cal{position:absolute;right:0;top:calc(100% + 10px);z-index:2;width:min(344px,100%);display:grid;gap:10px;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--rad);box-shadow:var(--float);animation:in .14s ease-out;scroll-margin:80px 0 16px}
 .calhead{display:grid;grid-template-columns:38px minmax(0,1.5fr) minmax(0,1fr) 38px;gap:6px;align-items:center}.calhead .icon{width:38px;height:42px}.calhead .icon:disabled{opacity:.35;cursor:default;background:none}.calhead select{width:100%;font-weight:600}
 .calweek,.caldays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}.calweek{font-size:13px;color:var(--soft)}
 .caldays button{position:relative;height:38px;border-radius:calc(var(--rad)*.7);font-size:16px}.caldays button:hover{background:var(--panel2)}

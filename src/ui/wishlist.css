@@ -6,7 +6,7 @@
 .prio{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600;color:var(--soft);width:fit-content;border-radius:calc(var(--rad)*.6);padding:3px 9px 3px 8px;background:var(--panel2);line-height:1.4}
 .prio svg{width:14px;fill:currentColor}.prio path{opacity:.28}.prio path:first-child,.prio.p2 path:nth-child(2),.prio.p3 path{opacity:1}
 .prio.p2{color:var(--ink)}.prio.p3{background:var(--accent);color:var(--on)}
-.arrived{border-left:4px solid var(--good)}
+.arrived{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--good) 55%,transparent)}
 .arrived ul{list-style:none;margin:0;padding:0}.arrived li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.arrived li p{color:var(--soft);font-size:15px}
 .mini{display:grid;place-items:center;height:64px}.mini .case{max-height:64px;max-width:64px;width:auto;height:100%}.mini .case.box{height:auto}.mini .face,.mini .strip{padding:3px}.mini .name{font-size:7px;padding:1px}
 .chip[aria-pressed=true]{background:var(--accent);color:var(--on)}

@@ -6,7 +6,8 @@ Hex's Library is a launcher for Windows, with a Linux version in beta, that find
 
 ## Features
 
-- **Cinematic game pages** with large backgrounds, a screenshot gallery, trailers and sections you can rearrange
+- **Cinematic home and game pages** with large backgrounds, a screenshot gallery, trailers, related games and sections you can rearrange
+- **Updates itself:** tells you when there's a new version, checks it against its published checksum, and goes back to the old one if the new one doesn't start. You decide when
 - **Character encyclopedia:** about 7,500 characters, linked to your games, with search, favorites, collections and notes
 - **One library for 33 systems**, from the Atari 2600, ZX Spectrum and NES to the Wii U and 3DS
 - **Emulator Center:** install, update and remove 16 emulators straight from their makers, or connect the ones you already have

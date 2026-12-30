@@ -8,7 +8,6 @@
 .aim .far{max-width:520px}.steps{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.steps button{width:30px;height:30px;border-radius:var(--rad);background:var(--panel2);font-size:18px;line-height:1;padding:0}.steps button:hover:not(:disabled){background:var(--line)}.steps button:disabled{opacity:.45}
 .trio{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:12px}.trio input{width:100%;min-width:0}
 .aimgame{display:grid;grid-template-columns:110px minmax(0,1fr);gap:22px;align-items:start}.aimgame .pic{display:grid;justify-items:center}.aimgame .case{max-width:110px;max-height:150px;width:auto}.aimgame .case.plain{width:100%}.aimgame h2 a:hover{text-decoration:underline}
-@media(min-width:861px){.filters.six>select{width:112px;padding:0 4px}.filters.six .end select{width:152px}}
 
 .checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:14px}
 .check-card{display:grid;gap:8px;align-content:start;grid-template-rows:auto auto auto}.check-card .btn{justify-self:start;align-self:end;margin-top:4px}.check-card p{font-size:15px;line-height:1.45}.check-card .small{font-size:14px}

@@ -19,6 +19,41 @@ namespace HexsLibrary
         public const string CoreSite = "https://buildbot.libretro.com/nightly/linux/x86_64/latest/";
         public const string RetroArch = "/linux/x86_64/RetroArch.7z", Dolphin = "Linux x64 (AppImage)";
 
+        // ---------- new versions of the library ----------
+
+        public const string Ending = ".AppImage";
+        public const int Beta = 2; // which beta this is; 0 for a finished version
+        public static readonly Regex Release = new Regex(@"^Hexs-Library-x86_64\.AppImage\z");
+        /// The AppImage this program was started from, "" when it wasn't one.
+        public static string Self { get { return self ?? ""; } }
+        /// Starts a program with one word and gives the one line it answers, or "" when it doesn't.
+        public static string Ask(string exe, string arg)
+        {
+            try
+            {
+                var i = Prepared(exe, arg); i.RedirectStandardOutput = i.RedirectStandardError = true;
+                using (var p = new Process { StartInfo = i })
+                {
+                    var text = new StringBuilder();
+                    p.OutputDataReceived += (o, e) => { if (e.Data != null) lock (text) text.Append(e.Data).Append('\n'); };
+                    p.ErrorDataReceived += (o, e) => { };
+                    p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine();
+                    if (!p.WaitForExit(90000)) { try { p.Kill(); } catch (InvalidOperationException) { } return ""; }
+                    p.WaitForExit();
+                    lock (text) return p.ExitCode == 0 ? text.ToString().Trim() : "";
+                }
+            }
+            catch (System.ComponentModel.Win32Exception) { return ""; }
+        }
+        /// Puts a new file in the place of one that is in use, in a single step. The old one stays next to it as a copy.
+        public static void Replace(string fresh, string me, string old)
+        {
+            File.Copy(me, old, true);
+            File.SetUnixFileMode(old, File.GetUnixFileMode(me));
+            File.SetUnixFileMode(fresh, File.GetUnixFileMode(me));
+            File.Move(fresh, me, true);
+        }
+
         // ---------- paths ----------
 
         public static string In(string dir) { return dir.TrimEnd('/') + "/"; }

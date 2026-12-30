@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tries out the AppImage the way a person would. Usage: test.py <AppImage> <folder for pictures> <part>
-Parts: basics, window, center, retroarch. Each one uses a home folder of its own."""
-import base64, json, os, re, shutil, signal, struct, subprocess, sys, tempfile, time, urllib.error, urllib.request
+Parts: basics, window, center, retroarch, update. Each one uses a home folder of its own."""
+import base64, hashlib, json, os, re, shutil, signal, struct, subprocess, sys, tempfile, time, urllib.error, urllib.request
 
 APP, SHOTS, PART = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), sys.argv[3]
 os.makedirs(SHOTS, exist_ok=True)
@@ -279,7 +279,43 @@ def retroarch():
     stop(p)
 
 
-try: {"basics": basics, "window": window, "center": center, "retroarch": retroarch}[PART]()
+def update():
+    """Needs three AppImages made for this test beside the first one: old, new and bad. None of them is ever published."""
+    global APP
+    import http.server, threading
+    here = os.path.dirname(APP); files = {n: open(here + "/" + n + ".AppImage", "rb").read() for n in ("old", "new", "bad")}
+    offer = {}
+    class Pretend(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self):
+            if self.path == "/releases":
+                b = files[offer["file"]]; h = "0" * 64 if offer.get("wrong") else hashlib.sha256(b).hexdigest()
+                out = json.dumps([{"tag_name": "v3.9-linux-beta2", "name": "Pretend", "prerelease": True, "draft": False, "body": "- One thing", "html_url": "https://github.com/Hexistic/Hexs-Library/releases/tag/x", "published_at": "2026-12-30T10:00:00Z",
+                    "assets": [{"name": "Hexs-Library-x86_64.AppImage", "state": "uploaded", "size": len(b), "digest": "sha256:" + h, "browser_download_url": "http://localhost:48123/file"}]}]).encode()
+            else: out = files[offer["file"]]
+            self.send_response(200); self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
+    web = http.server.ThreadingHTTPServer(("localhost", 48123), Pretend); threading.Thread(target=web.serve_forever, daemon=True).start()
+    ENV["HEX_UPDATES"] = "http://localhost:48123/releases"
+    APP = write(HOME + "/My App's/Hexs-Library-x86_64.AppImage", files["old"], 0o755); same = lambda n: open(APP, "rb").read() == files[n]
+    now = lambda: up(3) and call("state").get("up", {}).get("now")
+    root = shelf(); p = start("--no-window"); check("it starts", up()); call("addfolder", path=root); quiet(150); g = call("state")["games"][0]; call("game", id=g["id"], note="keep me", rating=7); first, port = now(), base(); print("   version", first)
+
+    offer.update(file="new", wrong=True); u = call("upcheck"); check("a newer version is found", (u.get("latest") or {}).get("version") == "3.9-beta2" and not u["cannot"], u)
+    call("upnow"); wait(lambda: call("upstate")["state"] == "idle", 90); u = call("upstate"); check("a file with the wrong checksum is refused", "checksum" in u["error"] and same("old"), u["error"])
+
+    offer.update(file="bad", wrong=False); call("upcheck"); r = call("upnow"); check("an update begins", not r.get("error"), r)
+    back = wait(lambda: now() == first and call("upstate")["error"], 150, 1); check("a version that crashes is taken back", back and "put back" in back and same("old"), back)
+    check("with the library as it was", [x["note"] for x in call("state")["games"] if x["id"] == g["id"]] == ["keep me"])
+
+    offer.update(file="new"); call("upcheck"); r = call("upnow"); check("the next one begins", not r.get("error"), r)
+    done = wait(lambda: now() == "3.9-beta2", 150, 1); check("the new version is running", done and same("new"), now()); check("at the same address, for the window that waits", base() == port, base())
+    s = call("state"); k = [x for x in s["games"] if x["id"] == g["id"]]; check("everything is still there", len(s["games"]) == 5 and k and k[0]["note"] == "keep me" and k[0]["rating"] == 7, k); check("and it says so", s["up"]["just"] == first, s["up"])
+    check("it may run, and nothing is left behind", os.access(APP, os.X_OK) and wait(lambda: os.listdir(os.path.dirname(APP)) == [os.path.basename(APP)], 60, 1) and not os.path.exists(DATA + "/update"), os.listdir(os.path.dirname(APP)))
+    log = DATA + "/errors.log"; check("nothing went wrong unseen", not os.path.exists(log), open(log).read()[:1500] if os.path.exists(log) else "")
+    stop(p)
+
+
+try: {"basics": basics, "window": window, "center": center, "retroarch": retroarch, "update": update}[PART]()
 finally:
     for p in running:
         if p.poll() is None: stop(p)

@@ -1,4 +1,4 @@
-HEX'S LIBRARY 3.1
+HEX'S LIBRARY 3.2
 One place for all your emulator games.
 
 STARTING
@@ -10,7 +10,14 @@ LINUX (BETA)
   There is a separate download for Linux, an AppImage. How to use it, and what is
   different there, is on the project's page: https://github.com/Hexistic/Hexs-Library
 
-UPDATING FROM AN OLDER VERSION
+UPDATES
+  From version 3.2 on, the library looks for new versions of itself once a day and tells
+  you when there is one. "Update Now" downloads it from the project's page on GitHub, checks
+  it against the checksum published there, puts it in place and restarts. "Remind Me Later"
+  puts it off. Only the program is replaced. If a new version doesn't start, the old one
+  is put back by itself. Settings has the switch for this, and a button to check right away.
+
+UPDATING FROM A VERSION BEFORE 3.2
   Close the library, then replace the old program with the new one and keep your
   "data" folder. Your games, notes, name and pictures carry over. A copy of the old
   library is kept in that folder as library-before-2.0.json when you come from 1.x.

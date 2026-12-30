@@ -1,6 +1,6 @@
-The first Linux version of Hex's Library. **It is a beta:** it passes automatic tests, but it hasn't been used much on real desktops yet.
+Hex's Library 3.2 for Linux: a new design, and it can now update itself. **It is a beta:** it passes automatic tests, but it hasn't been used much on real desktops yet.
 
-Looking for Windows? Get [Hex's Library 3.1](https://github.com/Hexistic/Hexs-Library/releases/tag/v3.1).
+Looking for Windows? Get [Hex's Library 3.2](https://github.com/Hexistic/Hexs-Library/releases/tag/v3.2).
 
 ## How to start it
 
@@ -20,6 +20,6 @@ It needs 64-bit Linux on an Intel or AMD processor.
 
 ## What was tested
 
-Automatically, on GitHub's machines: starting, finding games, saving, and launching on Fedora, Ubuntu, Debian 12, Arch and openSUSE; the window and file pickers on Ubuntu and on Fedora with KDE Plasma's window manager; and RetroArch playing a free game.
+Automatically, on GitHub's machines: starting, finding games, saving, and launching on Fedora, Ubuntu, Debian 12, Arch and openSUSE; the window and file pickers on Ubuntu and on Fedora with KDE Plasma's window manager; RetroArch playing a free game; and updating to a pretend newer version, and back when that one doesn't start.
 
 Not tested: real graphics cards, controllers, sound, and the other emulators with real games. If something is wrong, please [open an issue](https://github.com/Hexistic/Hexs-Library/issues) and say which Linux you use.

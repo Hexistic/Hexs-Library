@@ -135,6 +135,11 @@ namespace HexsLibrary
         public List<CastFound> castFound = new List<CastFound>();
         public bool castArt = true;                          // show the pictures from characters' articles
 
+        // since 3.2: new versions of the program itself
+        public bool upAuto = true;                           // look for them once a day
+        public string upAt = "", upFrom = "";                // when that last worked; the version before an update that is being put in place
+        public Newer newer;                                  // the newest one found, null when this is it
+
         /// Anything here means the game must be remembered even if its file goes away.
         public bool Worth(Game g)
         {
@@ -209,6 +214,7 @@ namespace HexsLibrary
             castFound = (castFound ?? new List<CastFound>()).Where(x => x != null && !string.IsNullOrEmpty(x.id) && x.games != null).ToList();
             cast = (cast ?? new List<CastFix>()).Where(x => x != null && !string.IsNullOrEmpty(x.id)).GroupBy(x => x.id).Select(x => x.First()).ToList();
             foreach (var c in cast) { c.add = c.add ?? new List<string>(); c.drop = c.drop ?? new List<string>(); c.pics = c.pics ?? new List<Pic>(); c.face = c.face ?? ""; }
+            upAt = upAt ?? ""; upFrom = upFrom ?? "";
             shows = Personal.Clean(shows); passed = passed ?? new List<string>();
             foreach (var p in people)
             {

@@ -13,21 +13,25 @@
 <link rel="stylesheet" href="/platform.css">
 <link rel="stylesheet" href="/plus.css">
 <link rel="stylesheet" href="/cinema.css">
+<link rel="stylesheet" href="/settings.css">
 </head>
 <body>
 <div id="wall" hidden></div>
 <div id="veil" hidden></div>
+<div id="scrim"></div>
 <aside id="side">
   <a class="brand" href="#/">
     <svg viewBox="0 0 40 44" aria-hidden="true"><path d="M20 0 40 11v22L20 44 0 33V11z" fill="var(--accent)"/><path d="M9 14h6v19H9zM17 10h6v23h-6zM25 15l5.500-1.500 4 18-5.500 1.500z" fill="var(--on)"/></svg>
     <span>Hex's Library</span>
   </a>
   <nav id="nav" aria-label="Main"></nav>
+  <div id="foot"><span></span><button class="icon" id="fold" data-do="fold"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4h14v12H3zM7.700 4v12M13.800 8l-2.200 2 2.200 2"/></svg></button></div>
 </aside>
 <div id="body">
   <header id="top">
-    <button class="icon" id="back" data-do="back" aria-label="Back" title="Back"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4l-6 6 6 6"/></svg></button>
-    <div class="search"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M13 13l6 6"/></svg><input id="q" type="search" placeholder="Search your games" aria-label="Search your games" autocomplete="off"></div>
+    <button class="icon" id="burger" data-do="fold" aria-label="Menu"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.500h14M3 10h14M3 14.500h14"/></svg></button>
+    <button class="icon" id="back" data-do="back" aria-label="Back" title="Back"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.500 4.500 7 10l5.500 5.500"/></svg></button>
+    <div class="search"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M12.500 12.500 17.500 17.500"/></svg><input id="q" type="search" placeholder="Search your games" aria-label="Search your games" autocomplete="off"><kbd aria-hidden="true">/</kbd></div>
     <span class="busy" id="busy" role="status" hidden><i></i><span></span></span>
     <a id="dl" href="#/downloads" aria-label="Downloads" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.500 9l4.500 4.500L14.500 9M3 17h14"/></svg><span></span></a>
     <a id="me" href="#/profile"></a>
@@ -42,7 +46,9 @@
 <div id="toast" role="alert" hidden></div>
 <section id="player" aria-label="Music player" hidden></section>
 <div id="cheer" role="status" hidden></div>
+<section id="newer" aria-label="Update" hidden></section>
 <div id="tip" hidden></div>
+<script src="/kit.js"></script>
 <script src="/judge.js"></script>
 <script src="/museum.js"></script>
 <script src="/roulette.js"></script>
@@ -60,6 +66,7 @@
 <script src="/showcase.js"></script>
 <script src="/cinema.js"></script>
 <script src="/characters.js"></script>
+<script src="/settings.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 // The page of one game: a wide background with everything important on it, then sections whose order and presence the person decides.
 const CINEMA=(()=>{
 // id: name, in the side column at first
-const DEF={about:['About'],gallery:['Screenshots and pictures'],trailers:['Trailers'],cast:['Characters'],aims:['Goals'],review:['Your review'],stuck:['Stuck?'],sessions:['Play sessions'],
+const DEF={about:['About'],gallery:['Screenshots and pictures'],trailers:['Trailers'],cast:['Characters'],like:['Related games'],aims:['Goals'],review:['Your review'],stuck:['Stuck?'],sessions:['Play sessions'],
   progress:['Your progress',1],notes:['Notes',1],music:['Soundtrack',1],wish:['From the wishlist',1],details:['Details',1],fitting:['Compatibility',1],file:['Game file',1]};
 const usual=()=>Object.entries(DEF).map(([id,d])=>({id,on:true,side:!!d[1]}));
 const layout=()=>{const l=S.page||[];return l.length?[...l.filter(p=>DEF[p.id]),...usual().filter(p=>!l.some(x=>x.id==p.id))]:usual()};
@@ -34,10 +34,11 @@ const address=(g,b)=>b=='shot'?g.shot&&`/cover/${g.id}-shot?v=${g.shot}`:b=='tit
 const backOf=g=>g.backdrop=='none'?'':g.backdrop&&address(g,g.backdrop)||address(g,'shot')||address(g,'title')||address(g,'cover')||'';
 
 const fits=new Map(); // picture: big enough to fill the screen by itself, or not
+const back=g=>{const src=backOf(g);return `<div class="back ${fits.get(src)||''}" aria-hidden="true">${src?`<img class="haze" src="${esc(src)}" alt=""><img class="crisp" src="${esc(src)}" alt="">`:''}</div><div class="shade"></div>`};
 function hero(g){
-  const src=backOf(g),k=fits.get(src)||'',names=Object.fromEntries(S.emus.map(e=>[e.id,e.name])),with_=names[g.emu],failed=S.launchNoteGame==g.id&&S.launchNote;
+  const names=Object.fromEntries(S.emus.map(e=>[e.id,e.name])),with_=names[g.emu],failed=S.launchNoteGame==g.id&&S.launchNote;
   const cell=(t,v)=>`<div><dt>${t}</dt><dd>${v||'<span class="unknown">Unknown</span>'}</dd></div>`;
-  return `<section class="cine" style="--sys:${(SYS[g.sys]||SYS.other)[1]}"><div class="back ${k}" aria-hidden="true">${src?`<img class="haze" src="${esc(src)}" alt=""><img class="crisp" src="${esc(src)}" alt="">`:''}</div><div class="shade"></div>
+  return `<section class="cine" style="--sys:${(SYS[g.sys]||SYS.other)[1]}">${back(g)}
   <button class="btn dress" data-do="pagetune" data-k="pagetune">Customize page</button>
   <div class="front">${cover(g)}<div class="say"><p class="kick">${esc([g.sysName,g.region].filter(Boolean).join(', '))}${g.fav?' <span>Favorite</span>':''}</p><h1>${esc(g.title)}</h1><p class="lede" data-about="${g.id}" data-short="1"></p>
   ${g.need?`<p class="hint">${esc(g.need[1])}</p>`:failed?`<p class="hint">${esc(S.launchNote)}</p>`:''}
@@ -59,6 +60,7 @@ const MAKE={
     return `<section class="stack" id="trailers"><div class="head"><h2>Trailers</h2><button class="btn" data-do="cadd" data-k="cadd">Add a trailer</button></div>${!l?'<p class="soft">Looking for trailers...</p>':l.length?`<div class="clips">${l.map(c=>{const dead=c.state=='gone';return `<article class="clip"><button class="poster" data-do="cplay" data-id="${c.id}" data-k="cl${c.id}" ${dead?'disabled':''} aria-label="Play ${esc(c.title)}"><img src="/clip/${c.id}" alt="">${dead?'':`<i>${PLAY}</i>`}</button><div><b>${esc(c.title)}</b><p class="soft">${dead?'YouTube doesn\'t have this video any more.':`${c.official?'Official channel':'Added by you'}: ${esc(c.by)}${c.state=='alone'?'. Only plays on YouTube itself.':''}`}</p><div class="set">${dead?'':link('https://www.youtube.com/watch?v='+c.id,'Watch on YouTube')}<button class="link" data-do="cdrop" data-id="${c.id}">Remove</button></div></div></article>`}).join('')}</div>`:'<p class="soft">No trailer on an official channel is known for this game. If you find one, add it by its address.</p>'}
     <div class="set">${link('https://www.youtube.com/results?search_query='+encodeURIComponent(g.title+' '+g.sysName.split('/')[0].trim()+' official trailer'),'Search YouTube')}${g.clipsOff.length?'<button class="link" data-do="cback">Bring back removed trailers</button>':''}</div></section>`},
   cast:g=>CAST.panel(g),
+  like:g=>{const l=related(g);return l.length?`<div id="like">${KIT.shelf('Related games',`<div class="row">${l.map(x=>card(x.g,esc(x.why))).join('')}</div>`,{key:'like'})}</div>`:''},
   aims:g=>AIMS.panel(g),
   review:g=>PEOPLE.review(g),
   stuck:g=>`<section class="panel stack" id="stuck"><h2>Stuck?</h2><label for="part">Which part are you on?</label><input id="part" maxlength="120" autocomplete="off" placeholder="the water temple, level 3 boss..."><div class="set"><button class="btn go" data-do="help" data-site="faqs">Find a walkthrough</button><button class="btn" data-do="help" data-site="video">Watch a video</button><button class="btn" data-do="help" data-site="strategy">Strategy guide</button><button class="btn" data-do="help" data-site="wiki">Wiki</button><button class="btn" data-do="help" data-site="manual">Manual</button><button class="btn" data-do="help" data-site="web">Search the web</button></div>
@@ -74,16 +76,28 @@ const MAKE={
   fitting:g=>sample?'':fitting(g),
   file:g=>{const names=Object.fromEntries(S.emus.map(e=>[e.id,e.name+(e.missing?' (missing)':'')]));return `<section class="panel stack"><h2>Game file</h2><dl>${g.can.length?`<dt><label for="em">Opens with</label></dt><dd><select id="em" data-k="em">${opt('',"This console's default",g.own)}${g.can.map(c=>opt(c,names[c]||'Sample emulator',g.own)).join('')}</select></dd>${g.own?'':fact('Default is',esc(names[g.emu]||'Sample emulator'))}`:fact('Opens with',"Nothing yet")}${g.size?fact('Size',size(g.size)):''}${fact('File',esc(g.path))}</dl><div class="set"><button class="btn" data-do="reveal">Show file</button><button class="btn" data-do="covers" data-k="covers">Change cover</button>${g.customArt?'<button class="btn" data-do="clearcover">Reset cover</button>':''}<button class="btn" data-do="hide">${g.hidden?'Stop hiding':'Hide'}</button></div></section>`},
 };
+// Other games of yours that have something certain in common: characters that appear in both, or the same maker.
+let alike={};
+function related(g){
+  const key=[g.id,g.dev,CAST.article(g),games().length,CAST.ready()].join('|');if(alike.key==key)return alike.list.filter(x=>byId(x.g.id)).map(x=>({...x,g:byId(x.g.id)}));
+  const mine=CAST.ready()?CAST.inGame(g).slice(0,40):[],found=new Map(),plainDev=s=>plain(s||'').replace(/[^a-z0-9]/g,''),dev=plainDev(g.dev);
+  for(const c of mine)for(const x of CAST.gamesOf(c)){if(x.own.some(y=>y.id==g.id))continue;const o=x.own.find(y=>y.sys==g.sys&&!y.hidden)||x.own.find(y=>!y.hidden);if(!o)continue;const f=found.get(o.id)||{g:byId(o.id),who:[],n:0};if(!f.who.includes(c.name)){f.who.push(c.name);f.n+=3}found.set(o.id,f)}
+  if(dev)for(const o of visible())if(o.id!=g.id&&plainDev(o.dev)==dev){const f=found.get(o.id)||{g:o,who:[],n:0};f.n+=2;f.dev=1;found.set(o.id,f)}
+  const list=[...found.values()].map(f=>({g:f.g,n:f.n+(f.g.sys==g.sys?.5:0),why:f.who.length?'Also has '+f.who[0]:'Also by '+g.dev})).sort((a,b)=>b.n-a.n||T(a.g,b.g)).slice(0,14);
+  alike={key,list};return list;
+}
+const tabs=l=>l.length>2?`<nav class="tabs" aria-label="On this page">${l.map(p=>`<button data-do="goto" data-to="sec-${p.id}" data-k="tab${p.id}">${TAB[p.id]||DEF[p.id][0]}</button>`).join('')}</nav>`:'';
+const TAB={gallery:'Pictures',like:'Related',review:'Review',progress:'Progress',fitting:'Emulators',music:'Music',wish:'Wishlist',file:'File',sessions:'Sessions'};
 function page(id){
   const g=byId(id);if(!g)return `<section class="empty"><h1>That game isn't here any more</h1><p>If its file comes back, so will its play time, rating and notes.</p><a class="btn go" href="#/library">Back to the library</a></section>`;
-  const l=layout().filter(p=>p.on),col=side=>l.filter(p=>p.side==side).map(p=>MAKE[p.id](g)).join(''),a=col(false),b=col(true);
+  const l=layout().filter(p=>p.on).map(p=>({...p,html:MAKE[p.id](g)})).filter(p=>p.html),col=side=>l.filter(p=>p.side==side).map(p=>`<div class="sec" id="sec-${p.id}">${p.html}</div>`).join(''),a=col(false),b=col(true);
   setTimeout(()=>fetchFor(g),0);
-  return `${hero(g)}<div class="game${a&&b?'':' one'}">${a?`<div>${a}</div>`:''}${b?`<div>${b}</div>`:''}</div>`;
+  return `${hero(g)}${tabs(l)}<div class="game${a&&b?'':' one'}">${a?`<div>${a}</div>`:''}${b?`<div>${b}</div>`:''}</div>`;
 }
 /// Small pictures, as old screenshots are, fill the screen blurred with the sharp one in front. Large ones simply fill it.
 function after(){
   const b=$('.cine .back'),i=b?.querySelector('.crisp');if(!i)return;const src=i.getAttribute('src');
-  const set=()=>{if(!i.naturalWidth)return;const k=i.naturalWidth>=900&&i.naturalWidth>i.naturalHeight*1.2?'wide':src.startsWith('/cover/'+route().id+'?')||i.naturalWidth<i.naturalHeight?'high':'pix';fits.set(src,k);b.classList.add(k,'in')};
+  const set=()=>{if(!i.naturalWidth)return;const k=i.naturalWidth>=900&&i.naturalWidth>i.naturalHeight*1.2?'wide':/^\/cover\/\w+\?/.test(src)||i.naturalWidth<i.naturalHeight?'high':'pix';fits.set(src,k);b.classList.add(k,'in')};
   i.complete?set():i.onload=set;i.onerror=()=>{b.innerHTML='';b.className='back'};
 }
 
@@ -102,7 +116,10 @@ const save=async l=>{if(await api('pagelayout',{parts:l}))tuner()};
 document.addEventListener('change',e=>{const d=e.target.dataset;if(!d?.pt)return;const l=layout().map(p=>({...p})),p=l.find(x=>x.id==d.id);if(d.pt=='on')p.on=e.target.checked;else p.side=!!e.target.value;save(l)});
 
 const me=()=>byId(route().id);
-return{page,after,layout,pictures,acts:{
+/// Marks the tab of the section that is being read.
+function reading(){const t=$$('.tabs button');if(!t.length)return;let at=null;for(const b of t){const e=document.getElementById(b.dataset.to);if(e&&e.getBoundingClientRect().top<180&&(!at||e.getBoundingClientRect().top>at.y))at={b,y:e.getBoundingClientRect().top}}for(const b of t)b.classList.toggle('at',b==at?.b)}
+return{page,after,back,reading,layout,pictures,acts:{
+  goto:b=>{const e=document.getElementById(b.dataset.to);if(e)scrollTo({top:e.getBoundingClientRect().top+scrollY-126,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},
   pagetune:()=>sample?say('These are sample games. Connect an emulator to use your own.'):tuner(),
   gback:async b=>{if(await api('backdrop',{id:me().id,back:b.dataset.b}))tuner()},
   gown:()=>{$('#dlg').close();choose('museum',{kind:'other',caption:'Background',back:true})},

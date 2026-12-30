@@ -19,7 +19,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Hex's Library")]
 [assembly: AssemblyProduct("Hex's Library")]
-[assembly: AssemblyVersion("3.1.0.0")]
+[assembly: AssemblyVersion("3.2.0.0")]
 #if !LINUX
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2")]
 #endif
@@ -63,6 +63,7 @@ namespace HexsLibrary
             SetProcessDPIAware();
             Application.EnableVisualStyles();
 #endif
+            if (args.Length == 1 && args[0] == "--version") { Console.Out.WriteLine(Updates.Now); Console.Out.Flush(); return 0; }
             ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
             ServicePointManager.DefaultConnectionLimit = 8;
 #if LINUX
@@ -72,12 +73,17 @@ namespace HexsLibrary
             if (!CanWrite(AppDomain.CurrentDomain.BaseDirectory))
                 DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Hex's Library");
 #endif
-            bool window = true;
+            bool window = true, putBack = false;
+            string keep = "";                  // what a new version has to be started with to be the same library
+            int back = 0;                      // the port the window is waiting on, when this is the start after an update
             for (int i = 0; i < args.Length; i++)
             {
-                if (args[i] == "--no-window") { window = false; quiet = true; }
-                if (args[i] == "--data" && i + 1 < args.Length) DataDir = Path.GetFullPath(args[++i]);
+                if (args[i] == "--no-window") { window = false; quiet = true; keep += " --no-window"; }
+                if (args[i] == "--put-back") putBack = true;
+                if (args[i] == "--updated" && i + 1 < args.Length) int.TryParse(args[++i], out back);
+                if (args[i] == "--data" && i + 1 < args.Length) { DataDir = Path.GetFullPath(args[++i]); keep += " --data \"" + DataDir.TrimEnd(Path.DirectorySeparatorChar) + "\""; }
             }
+            string next = null;                // the new version to start once the library has been let go of
             try
             {
                 Directory.CreateDirectory(Path.Combine(DataDir, "covers"));
@@ -85,12 +91,15 @@ namespace HexsLibrary
                 string portFile = Path.Combine(DataDir, "port.txt");
                 bool first;
 #if LINUX
-                using (var mutex = Os.Alone(DataDir))
+                using (var mutex = Patiently(back > 0))
                 {
                     first = mutex != null;
 #else
                 using (var mutex = new Mutex(true, "HexsLibrary-" + Hash(DataDir.ToLowerInvariant()), out first))
                 {
+#endif
+#if !LINUX
+                    if (!first && back > 0) try { first = mutex.WaitOne(30000); } catch (AbandonedMutexException) { first = true; } // the old version is just closing
 #endif
                     if (!first)
                     {
@@ -99,29 +108,43 @@ namespace HexsLibrary
                     }
                     Load();
                     token = Guid.NewGuid().ToString("N");
-                    foreach (var f in new[] { "index.html", "app.css", "app.js", "judge.js", "museum.js", "museum.css", "roulette.js", "roulette.css", "wishlist.js", "wishlist.css", "people.js", "compare.js", "music.js", "news.js", "more.css", "store.js", "center.js", "downloads.js", "platform.css", "aims.js", "health.js", "foryou.js", "showcase.js", "plus.css", "cinema.js", "characters.js", "cinema.css" })
+                    foreach (var f in new[] { "index.html", "app.css", "app.js", "judge.js", "museum.js", "museum.css", "roulette.js", "roulette.css", "wishlist.js", "wishlist.css", "people.js", "compare.js", "music.js", "news.js", "more.css", "store.js", "center.js", "downloads.js", "platform.css", "aims.js", "health.js", "foryou.js", "showcase.js", "plus.css", "cinema.js", "characters.js", "cinema.css", "kit.js", "settings.js", "settings.css" })
                         using (var s = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(f), Encoding.UTF8))
-                            pages["/" + (f == "index.html" ? "" : f)] = Encoding.UTF8.GetBytes(s.ReadToEnd().Replace("%TOKEN%", token).Replace("%OS%", Os.Id).Replace("%VERSION%", Assembly.GetExecutingAssembly().GetName().Version.ToString(2)));
+                            pages["/" + (f == "index.html" ? "" : f)] = Encoding.UTF8.GetBytes(s.ReadToEnd().Replace("%TOKEN%", token).Replace("%OS%", Os.Id).Replace("%VERSION%", Updates.Now.ToString()));
                     File.Delete(LookPath("bg-draft"));
                     File.Delete(LookPath("me-draft"));
                     Play.Recover();
                     Downloads.Begin();
-                    var listener = Listen();
+                    var listener = Listen(back);
                     File.WriteAllText(portFile, port.ToString());
                     var t = new Thread(() => Serve(listener)) { IsBackground = true };
                     t.Start();
-                    if (window) OpenWindow(port.ToString());
+                    Updates.Begin();
+                    if (back > 0) Updates.Up(putBack);
+                    // After an update the window that is already there connects again by itself. If it was closed meanwhile, a new one opens.
+                    if (window && back > 0) new Thread(() => { Thread.Sleep(15000); if (!asked) OpenWindow(port.ToString()); }) { IsBackground = true }.Start();
+                    else if (window) OpenWindow(port.ToString());
                     if (Data.emus.Count > 0 || Data.folders.Count > 0 || Data.musicFolders.Count > 0) Background("Checking your shelves", Scanner.Refresh);
                     else if (Data.wishes.Any(w => w.infoAt == "")) LookUpWishes();
                     // Quit about ten minutes after the window goes away, never while a game runs or something is being downloaded.
                     while (idleTicks < 60)
                     {
-                        Thread.Sleep(10000);
-                        if (Play.Running > 0 || Busy != "" || Downloads.Busy) idleTicks = 0; else idleTicks++;
+                        if (leave.WaitOne(10000)) break;
+                        if (Play.Running > 0 || Busy != "" || Downloads.Busy || Updates.Working) idleTicks = 0; else idleTicks++;
+                    }
+                    if (goTo != null)
+                    {
+                        next = goTo; keep += " --updated " + port;
+                        Downloads.Rest();
+                        lock (Gate) closed = true; // from here on nothing of this version writes to the library any more
                     }
                     listener.Close();
+#if !LINUX
+                    mutex.ReleaseMutex();
+#endif
                     GC.KeepAlive(mutex);
                 }
+                if (next != null) Updates.HandOver(next, keep.Trim());
                 return 0;
             }
             catch (Exception ex)
@@ -136,7 +159,22 @@ namespace HexsLibrary
             }
         }
 
-        static bool CanWrite(string dir)
+        static readonly ManualResetEvent leave = new ManualResetEvent(false);
+        static volatile string goTo;
+        static volatile bool asked;            // the window has been in touch
+        static bool closed;
+        /// Closes the library and starts the program at this place in its stead.
+        public static void Leave(string program) { goTo = program; leave.Set(); }
+#if LINUX
+        static IDisposable Patiently(bool wait)
+        {
+            var m = Os.Alone(DataDir);
+            for (int i = 0; m == null && wait && i < 150; i++) { Thread.Sleep(200); m = Os.Alone(DataDir); }
+            return m;
+        }
+#endif
+
+        public static bool CanWrite(string dir)
         {
             try
             {
@@ -148,9 +186,17 @@ namespace HexsLibrary
             catch (IOException) { return false; }
         }
 
-        static HttpListener Listen()
+        /// back: a port to have if at all possible, because a window is waiting there.
+        static HttpListener Listen(int back)
         {
             Exception last = null;
+            for (int i = 0; back > 0 && i < 40; i++)
+            {
+                var l = new HttpListener();
+                l.Prefixes.Add("http://localhost:" + back + "/");
+                try { l.Start(); port = back; return l; }
+                catch (HttpListenerException) { Thread.Sleep(150); }
+            }
             for (port = 47391; port < 47411; port++)
             {
                 var l = new HttpListener();
@@ -209,6 +255,7 @@ namespace HexsLibrary
         {
             lock (Gate)
             {
+                if (closed) return;
                 try { Goals.Check(); } catch (Exception e) { Log(e); } // saving comes first
                 string f = Path.Combine(DataDir, "library.json"), tmp = f + ".tmp";
                 File.WriteAllText(tmp, Json().Serialize(Data), Encoding.UTF8);
@@ -236,7 +283,7 @@ namespace HexsLibrary
 
         static void Handle(HttpListenerContext c)
         {
-            idleTicks = 0;
+            idleTicks = 0; asked = true;
             try
             {
                 string path = c.Request.Url.AbsolutePath;

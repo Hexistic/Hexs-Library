@@ -37,7 +37,7 @@ namespace HexsLibrary
 
         const int AtOnce = 3, FromOne = 2;       // no more than two from the same place, so that a slow one never holds up the rest
         const long Largest = 4L << 30;
-        public const string Agent = "HexsLibrary/3.1";
+        public const string Agent = "HexsLibrary/3.2";
 
         static readonly object gate = new object(); // never take App.Gate while holding this
         static List<Job> jobs = new List<Job>();
@@ -81,6 +81,7 @@ namespace HexsLibrary
         {
             lock (gate)
             {
+                if (resting) return;
                 try
                 {
                     string tmp = File_ + ".tmp";
@@ -207,7 +208,7 @@ namespace HexsLibrary
         static void Pump()
         {
             lock (gate)
-                while (live.Count < AtOnce)
+                while (live.Count < AtOnce && !resting)
                 {
                     var from = jobs.Where(x => live.ContainsKey(x.id)).Select(Host).ToList();
                     var j = jobs.FirstOrDefault(x => x.state == "waiting" && !live.ContainsKey(x.id) && from.Count(h => h == Host(x)) < FromOne);
@@ -308,6 +309,48 @@ namespace HexsLibrary
                 return m.ToArray();
             }
         }
+
+        /// Fetches one file of a known size, carrying on after a lost connection. What arrives still has to be checked.
+        public static void Pull(string url, string file, long size, Func<bool> stop, Action<long> tell)
+        {
+            if (size <= 0 || size > Largest) throw new UserError("The source doesn't say how big the file is, so it wasn't downloaded.");
+            if (Room(Os.Disk(Path.GetFullPath(file))) < size * 5 + (50L << 20)) throw new UserError("There isn't enough room on the disk for the update. Nothing was changed.");
+            for (int tries = 0; ; )
+            {
+                long have = File.Exists(file) ? new FileInfo(file).Length : 0, before = have;
+                try
+                {
+                    using (var res = Open(url, r => { if (have > 0) r.AddRange(have); }))
+                    {
+                        if (res.StatusCode != HttpStatusCode.PartialContent) have = 0; else Total(res.Headers["Content-Range"], have);
+                        using (var from = res.GetResponseStream())
+                        using (var f = new FileStream(file, have > 0 ? FileMode.Open : FileMode.Create, FileAccess.Write))
+                        {
+                            f.Position = have;
+                            var b = new byte[65536]; int n;
+                            while ((n = from.Read(b, 0, b.Length)) > 0)
+                            {
+                                if (stop()) return;
+                                f.Write(b, 0, n); have += n; tell(have);
+                                if (have > size) throw new UserError("The source sent more than it said it would, so the update was stopped. Nothing was changed.");
+                            }
+                        }
+                    }
+                    if (have == size) return;
+                }
+                catch (WebException e) { var r = e.Response as HttpWebResponse; if (r != null && (int)r.StatusCode != 416 && (int)r.StatusCode < 500 || tries >= 3) throw; if (r != null) { if ((int)r.StatusCode == 416) File.Delete(file); r.Close(); } }
+                catch (IOException e) { if (Full(e)) throw; }
+                if (stop()) return;
+                tries = have > before ? 1 : tries + 1;
+                if (tries > 3) throw new UserError("The connection kept breaking off, so the update couldn't be downloaded. Nothing was changed. Try again later.");
+                for (int i = 0; i < tries * 15 && !stop(); i++) Thread.Sleep(100);
+            }
+        }
+        /// The SHA-256 of a file.
+        public static string Print(string file) { return Sum("sha256", new FileInfo(file)); }
+        /// Lets go of everything that is being fetched, just before the program closes for an update. It carries on from there afterwards.
+        public static void Rest() { lock (gate) { resting = true; foreach (var id in live.Keys.ToList()) Halt(id); } }
+        static bool resting;
 
         /// How big a file is, without fetching it. 0 when the source doesn't say.
         public static long SizeOf(string url) { using (var res = Open(url, r => r.Method = "HEAD")) return Math.Max(0, res.ContentLength); }

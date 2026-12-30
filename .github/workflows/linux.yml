@@ -50,6 +50,31 @@ jobs:
           name: shots-ubuntu-${{ matrix.part }}
           path: shots
           if-no-files-found: ignore
+  update:
+    # builds three AppImages for this test alone, which may ask a pretend release page, and updates from one to another
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: appimage
+      - run: |
+          chmod +x Hexs-Library-x86_64.AppImage
+          v=$(./Hexs-Library-x86_64.AppImage --version); echo "the real one says $v"
+          grep -q "gh release create v$(echo "$v" | sed "s/-beta/-linux-beta/") " .github/workflows/linux.yml
+      - run: |
+          export HEX_EXTRA=TEST; mkdir pretend
+          make() { rm -rf linux/obj linux/bin; sh linux/build.sh "$PWD/tmp" >/dev/null; mv tmp/Hexs-Library-x86_64.AppImage "pretend/$1.AppImage"; }
+          make old
+          sed -i "s/AssemblyVersion(\"[0-9.]*\")/AssemblyVersion(\"3.9.0.0\")/" src/App.cs; make new
+          sed -i "s/Updates\.Begin();/Environment.Exit(3);/" src/App.cs; make bad
+          ls -l pretend; for f in pretend/*; do "$f" --version; done
+          python3 linux/test.py pretend/old.AppImage shots update
   fedora-kde:
     needs: build
     runs-on: ubuntu-24.04
@@ -100,7 +125,7 @@ jobs:
   publish:
     # only for a commit whose message asks for it, and only with the very file that passed everything above
     if: contains(github.event.head_commit.message, '[publish]')
-    needs: [build, ubuntu, fedora-kde, others]
+    needs: [build, ubuntu, update, fedora-kde, others]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -111,6 +136,6 @@ jobs:
           name: appimage
       - run: |
           sha256sum -c SHA256.txt
-          gh release create v3.1-linux-beta1 Hexs-Library-x86_64.AppImage --target "$GITHUB_SHA" --prerelease --title "Hex's Library 3.1 for Linux (beta)" --notes-file linux/release.md
+          gh release create v3.2-linux-beta2 Hexs-Library-x86_64.AppImage --target "$GITHUB_SHA" --prerelease --title "Hex's Library 3.2 for Linux (beta)" --notes-file linux/release.md
         env:
           GH_TOKEN: ${{ github.token }}

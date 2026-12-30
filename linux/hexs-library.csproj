@@ -7,7 +7,7 @@
     <SelfContained>true</SelfContained>
     <AssemblyName>hexs-library</AssemblyName>
     <RootNamespace>HexsLibrary</RootNamespace>
-    <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
+    <DefineConstants>$(DefineConstants);LINUX;$(HEX_EXTRA)</DefineConstants>
     <EnableDefaultItems>false</EnableDefaultItems>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <Nullable>disable</Nullable>
@@ -55,6 +55,9 @@
     <EmbeddedResource Include="../src/ui/cinema.js" LogicalName="cinema.js" />
     <EmbeddedResource Include="../src/ui/characters.js" LogicalName="characters.js" />
     <EmbeddedResource Include="../src/ui/cinema.css" LogicalName="cinema.css" />
+    <EmbeddedResource Include="../src/ui/kit.js" LogicalName="kit.js" />
+    <EmbeddedResource Include="../src/ui/settings.js" LogicalName="settings.js" />
+    <EmbeddedResource Include="../src/ui/settings.css" LogicalName="settings.css" />
     <EmbeddedResource Include="../src/museum/characters.tsv" LogicalName="characters.tsv" />
     <EmbeddedResource Include="../src/museum/trailers.tsv" LogicalName="trailers.tsv" />
     <EmbeddedResource Include="../src/museum/series.tsv" LogicalName="series.tsv" />

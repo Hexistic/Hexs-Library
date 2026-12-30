@@ -58,7 +58,7 @@ events:SAMPLE.filter(isDone).map(g=>({at:g.last,kind:g.status,game:g.id,title:g.
 // ---------- what we know ----------
 var at=location.hash;
 let S=null,H={v:0,sessions:[],events:[],spins:[]},sample=false,limit=120,dirty=false,draft=null,dupes=null,histKind='all',histShow=30,range='day',grow='each',abouts={};
-let F=Object.assign({sys:'',genre:'',year:'',status:'',aim:'',fav:false,hidden:false,rate:'',sort:'sys',view:'grid'},store('filters'),{q:''});
+let F=Object.assign({sys:'',genre:'',year:'',status:'',aim:'',fav:false,hidden:false,rate:'',sort:'sys',view:'grid',w:164,more:false},store('filters'),{q:''});if(!(F.w>=120&&F.w<=260))F.w=164;
 const games=()=>sample?SAMPLE:S.games,hist=()=>sample?SAMPLEH:H,visible=()=>games().filter(g=>!g.hidden),byId=id=>games().find(g=>g.id==id),on=g=>!sample&&S.playing.includes(g.id);
 const sysOf=g=>SYS[g.sys]||SYS.other,sysLong=id=>(S.systems.find(s=>s.id==id)||{name:'Other'}).name;
 const collections=()=>sample?[{id:'c1',name:'Games to finish',games:['s0','s2','s7']}]:S.collections;
@@ -169,7 +169,8 @@ document.addEventListener('error',e=>{
   const box=e.target.closest?.('[data-cov]'),alt=e.target.closest?.('.alt');if(alt)return alt.remove();if(!box)return;
   const g=byId(box.dataset.cov)||S.wishes.find(w=>w.id==box.dataset.cov);if(g)box.outerHTML=noArt(g);
 },true);
-const card=(g,more)=>`<article class="card${g.need?' off':''}"><a href="#/game/${g.id}" data-k="g${g.id}"><span class="stand">${cover(g)}</span><span class="cap"><b>${esc(g.title)}</b><span class="soft">${more||esc(g.need?g.need[0]:sysOf(g)[0])}</span>${status(g)}</span></a>${g.fav?HEART:''}${g.need||on(g)?'':`<button class="quick" data-do="launch" data-id="${g.id}" aria-label="Play ${esc(g.title)}" title="Play">${PLAY}</button>`}</article>`;
+// even: the frame takes the shape of the console's boxes, for shelves that hold one console only.
+const card=(g,more,even)=>`<article class="card${g.need?' off':''}"><a href="#/game/${g.id}" data-k="g${g.id}">${KIT.frame(cover(g),g.sys,{own:even,glow:g.art=='box'?`/cover/${g.id}?v=${g.artV}`:'',more:g.status?`<span class="stamp ${g.status}" title="${STATUS[g.status]}"><svg viewBox="0 0 14 14" aria-hidden="true">${MARK[g.status]}</svg></span>`:''})}<span class="cap"><b>${esc(g.title)}</b><span class="soft">${more||esc(g.need?g.need[0]:[sysOf(g)[0],g.date.slice(0,4)].filter(Boolean).join(', '))}</span>${g.status?`<span class="vh">${STATUS[g.status]}</span>`:''}</span></a>${g.fav?HEART:''}${g.need||on(g)?'':`<button class="quick" data-do="launch" data-id="${g.id}" aria-label="Play ${esc(g.title)}" title="Play">${PLAY}</button>`}</article>`;
 window.HEX_CARD=card; // the encyclopedia has a card of its own by that name
 const row=(l,f)=>`<div class="row">${l.map(g=>card(g,f&&f(g))).join('')}</div>`;
 const lastly=g=>ago(g.last)+(g.seconds>=30?', '+hours(g.seconds):'');
@@ -195,24 +196,25 @@ function heat(ses,weeks=26){
 
 // ---------- pages ----------
 const route=()=>{const p=location.hash.replace(/^#\/?/,'').split('/');const d=s=>{try{return decodeURIComponent(s||'')}catch{return s}};return{page:p[0]||'home',id:p[1]||'',id2:d(p[2])}};
-const PAGES={home,library,game:CINEMA.page,...CAST.pages,collections:collectionsPage,collection:collectionPage,stats,history:historyPage,profile,emulators,duplicates,roulette:ROULETTE.page,...WISHLIST.pages,...MUSEUM.pages,...PEOPLE.pages,compare:COMPARE.page,soundtracks:MUSIC.page,news:NEWS.page,store:STORE.page,storegame:STORE.one,sources:STORE.sources,emulator:CENTER.single,downloads:DOWNLOADS.page,...AIMS.pages,...HEALTH.pages,...FORYOU.pages};
-const TITLES={home:'Home',library:'Library',foryou:'For You',store:'Game Store',emulators:'Emulator Center',downloads:'Downloads',wishlist:'Wishlist',roulette:'Roulette',museum:'Museum',soundtracks:'Soundtracks',news:'News',characters:'Characters',collections:'Collections',achievements:'Achievements',goals:'Goals',stats:'Statistics',history:'History',health:'Library Health'};
+const PAGES={home,library,game:CINEMA.page,...CAST.pages,collections:collectionsPage,collection:collectionPage,stats,history:historyPage,profile,emulators,duplicates,roulette:ROULETTE.page,...WISHLIST.pages,...MUSEUM.pages,...PEOPLE.pages,compare:COMPARE.page,soundtracks:MUSIC.page,news:NEWS.page,store:STORE.page,storegame:STORE.one,sources:STORE.sources,emulator:CENTER.single,downloads:DOWNLOADS.page,...AIMS.pages,...HEALTH.pages,...FORYOU.pages,settings:SETTINGS.page};
+const TITLES=KIT.titles;
 function draw(still){
   dirty=false;
   const r=route(),key=document.activeElement?.closest?.('main,#side')&&document.activeElement.dataset.k;
   dress();
   const b=$('#busy');b.hidden=!S.busy;b.lastElementChild.textContent=S.busy;
-  const vis=visible(),cur=(on)=>on?' aria-current="page"':'',cons=ORDER.map(k=>[k,vis.filter(g=>(SYS[g.sys]?g.sys:'other')==k).length]).filter(x=>x[1]),mine=collections();
-  $('#nav').innerHTML=Object.entries(TITLES).map(([k,t])=>`<a href="#/${k=='home'?'':k}" data-k="n${k}"${cur(r.page==k&&!(k=='library'&&F.sys)||k=='museum'&&MUSEUM.mine(r.page)||k=='wishlist'&&r.page=='wish'||k=='collections'&&r.page=='collection'&&AUTO[r.id]||k=='history'&&r.page=='activity'||k=='library'&&r.page=='compare'||k=='characters'&&(r.page=='character'||r.page=='castset')||k=='store'&&(r.page=='storegame'||r.page=='sources')||k=='emulators'&&r.page=='emulator')}>${t}${k=='downloads'&&DOWNLOADS.count()?`<span class="num">${DOWNLOADS.count()}</span>`:''}</a>`).join('')
-    +(cons.length?'<h2>Consoles</h2>'+cons.map(([k,n])=>`<a class="sub" href="#/library" data-sys="${k}" data-k="c${k}"${cur(r.page=='library'&&F.sys==k)}><i style="--c:${SYS[k][1]}"></i><span>${SYS[k][0]}</span><span class="num">${n}</span></a>`).join(''):'')
-    +(mine.length?'<h2>Your collections</h2>'+mine.map(c=>`<a class="sub" href="#/collection/${c.id}" data-k="o${c.id}"${cur(r.page=='collection'&&r.id==c.id)}><span>${esc(c.name)}</span><span class="num">${c.games.filter(byId).length}</span></a>`).join(''):'');
-  if(!$('#note').dataset.gone)sample?note('You are looking at sample games with made-up play time.','<button data-do="unsample">Clear them</button>'):note(...WISHLIST.news()||['']);
-  $('#back').style.visibility=r.page=='home'?'hidden':'';
+  document.documentElement.style.setProperty('--w',F.w+'px');
+  const vis=visible(),cur=on=>on?' aria-current="page"':'',cons=countBy(vis),mine=collections(),p=r.page;
+  const here=MUSEUM.mine(p)?'museum':p=='library'?F.sys?'':'library':{wish:'wishlist',activity:'history',compare:'library',duplicates:'library',character:'characters',castset:'characters',storegame:'store',sources:'store',emulator:'emulators',collection:AUTO[r.id]?'collections':''}[p]??p;
+  KIT.menu(here,cons.map(([k,n])=>`<a class="sub" href="#/library" data-sys="${k}" data-k="c${k}"${cur(p=='library'&&F.sys==k)}><i style="--c:${SYS[k][1]}"></i><span>${SYS[k][0]}</span><span class="num">${n}</span></a>`).join(''),
+    mine.map(c=>`<a class="sub" href="#/collection/${c.id}" data-k="o${c.id}"${cur(p=='collection'&&r.id==c.id)}><span>${esc(c.name)}</span><span class="num">${c.games.filter(byId).length}</span></a>`).join(''),{downloads:DOWNLOADS.count()});
+  SETTINGS.after();  if(!$('#note').dataset.gone)sample?note('You are looking at sample games with made-up play time.','<button data-do="unsample">Clear them</button>'):note(...WISHLIST.news()||['']);
+  $('#back').hidden=r.page=='home';
   const m=$('#main');m.classList.toggle('still',!!still);
   m.innerHTML=(PAGES[r.page]||home)(r.id);
   document.title=(MUSEUM.mine(r.page)?MUSEUM.title():r.page=='game'&&byId(r.id)?.title||r.page=='wish'&&WISHLIST.title(r.id)||r.page=='emulator'&&CENTER.title(r.id)||r.page=='storegame'&&STORE.title(r.id)||CAST.title(r)||TITLES[r.page]||({profile:'Profile',duplicates:'Duplicates',activity:'Activity',compare:'Compare games',sources:'Sources',collection:collected(r.id)?.name}[r.page]||'Library'))+" - Hex's Library";
   if(key)$(`[data-k="${CSS.escape(key)}"]`)?.focus({preventScroll:true});
-  MUSEUM.after();ROULETTE.after();MUSIC.after();DOWNLOADS.top();STORE.greet();FORYOU.after();CINEMA.after();CAST.after();
+  if(!still)KIT.seen();KIT.ends();MUSEUM.after();ROULETTE.after();MUSIC.after();DOWNLOADS.top();STORE.greet();FORYOU.after();CINEMA.after();CAST.after();
   if(r.page=='game'||r.page=='home')about(r.page=='game'?r.id:$('[data-about]')?.dataset.about);
 }
 // Descriptions are fetched when needed, so a big library stays quick.
@@ -230,20 +232,34 @@ function firstRun(){
   :`<h1>Let's fill these shelves</h1><p>Connect an emulator and every game you have for it shows up here with its box, its story and your play time. Press Play and it starts in the right emulator.</p><div class="set"><button class="btn go big" data-do="detect" ${S.busy?'disabled':''}>Find my emulators</button><button class="btn big" data-do="sample">Look around with sample games</button></div><p style="font-size:16px">No emulator yet? <a class="link" href="#/emulators">Get one from the Emulator Center</a>, then pick a free game in the <a class="link" href="#/store">Game Store</a>.</p>`}</section>`;
 }
 
+// How many games each console has, in the order consoles are always shown.
+const countBy=l=>{const m=new Map();for(const g of l){const k=SYS[g.sys]?g.sys:'other';m.set(k,(m.get(k)||0)+1)}return ORDER.filter(k=>m.has(k)).map(k=>[k,m.get(k)])};
+let lead=0;
+/// What the top of the home page can show: the game to carry on with, the pick of the week, the one of the day and the newest.
+function leads(l){
+  const week=Math.floor((Date.now()/864e5+3)/7),today=dayKey(new Date()),ready=l.filter(g=>!g.need),pool=ready.length?ready:l,out=[],add=(t,g)=>{if(g&&!out.some(x=>x.g==g))out.push({t,g})};
+  const rank=g=>(g.shot?4:0)+(g.art=='box'?4:0)+(g.rating>=8||g.fav?2:0)+(isDone(g)?0:1)+hash(week+g.id)%1000/250,best=(p,f)=>p.length?p.reduce((a,b)=>f(b)>f(a)?b:a):null;
+  add('Jump back in',recent(l).find(g=>!isDone(g)));
+  const free=()=>pool.filter(g=>!out.some(x=>x.g==g));
+  add('Featured this week',best(free(),rank));add('Game of the day',best(free(),g=>hash(today+g.id)));add('New on your shelf',AUTO.added[1](free()).find(g=>g.art=='box')||free()[0]);
+  return out;
+}
 function home(){
   const l=visible();if(!l.length)return firstRun();
-  const week=Math.floor((Date.now()/864e5+3)/7),today=dayKey(new Date()),ready=l.filter(g=>!g.need),pool=ready.length?ready:l;
-  const rank=g=>(g.shot?4:0)+(g.art=='box'?4:0)+(g.rating>=8||g.fav?2:0)+(isDone(g)?0:1)+hash(week+g.id)%1000/250,feat=pool.reduce((a,b)=>rank(b)>rank(a)?b:a);
-  const others=pool.filter(g=>g!=feat),dayGame=others.length?others.reduce((a,b)=>hash(today+b.id)>hash(today+a.id)?b:a):null;
-  const played=recent(l),cont=played.filter(g=>g.status=='playing'||g.status=='').slice(0,3),added=AUTO.added[1](l).slice(0,10),s=shotOf(feat);
-  return `<section class="feature" aria-label="Featured game">${s?`<img class="shot" src="${s}" alt="">`:''}<a href="#/game/${feat.id}" tabindex="-1" aria-hidden="true">${cover(feat)}</a><div class="say"><h1>${esc(feat.title)}</h1><p class="soft">${esc(['Featured this week',feat.sysName,feat.genre,feat.date.slice(0,4)].filter(Boolean).join(', '))}</p><p data-about="${feat.id}" data-short="1"></p><div class="set">${playBtn(feat,1)}<a class="btn big" href="#/game/${feat.id}">See the game</a></div></div></section>
-  ${cont.length?`<section class="stack"><h2>Continue playing</h2><div class="resume">${cont.map(g=>`<article><a class="pic" href="#/game/${g.id}" tabindex="-1" aria-hidden="true">${cover(g)}</a><div><a href="#/game/${g.id}"><b>${esc(g.title)}</b></a><p>${[time(g.seconds),ago(g.last).toLowerCase()].filter(Boolean).join(', ')}</p>${g.note?`<p>“${esc(g.note.length>58?g.note.slice(0,56)+'...':g.note)}”</p>`:''}</div>${on(g)?'<span class="soft">Running</span>':g.need?'<span></span>':`<button class="btn go" data-do="launch" data-id="${g.id}" aria-label="Continue ${esc(g.title)}">${PLAY}</button>`}</article>`).join('')}</div></section>`:''}
-  <div class="duo">${dayGame?`<section class="panel stack"><h2>Game of the day</h2><div class="pick">${cover(dayGame)}<div><b>${esc(dayGame.title)}</b><p class="soft">${esc(sysOf(dayGame)[0])}</p>${status(dayGame)}<div class="set">${playBtn(dayGame)}<a class="btn" href="#/game/${dayGame.id}">See it</a></div></div></div></section>`:''}
-  <section class="panel stack"><h2>Can't decide?</h2><div class="pick">${CAT}<div><p>Let the cat put a paw on one.</p><div class="set"><button class="btn go" data-do="random" data-k="random">Pick a random game</button><a class="btn" href="#/roulette">Spin the wheel</a></div><label class="check"><input type="checkbox" id="skipdone" ${store('skipdone')?'checked':''}> Skip games I've completed</label></div></div></section></div>
-  ${played.length?`<section class="stack"><div class="head"><h2>Recently played</h2><a class="link" href="#/history">Full history</a></div>${row(played.slice(0,10),lastly)}</section>`:''}
-  <section class="stack"><div class="head"><h2>Recently added</h2><a class="link" href="#/collection/added">See more</a></div>${row(added)}</section>`;
+  const tops=leads(l),now=tops[lead]||tops[0],g=now.g,played=recent(l),cont=played.filter(x=>(x.status=='playing'||x.status=='')&&x!=g).slice(0,3),added=AUTO.added[1](l).slice(0,16),favs=l.filter(x=>x.fav).sort((a,b)=>b.last.localeCompare(a.last)||T(a,b)).slice(0,16),cons=countBy(l),mine=collections().map(c=>collected(c.id)).filter(c=>c.list.length).slice(0,4);
+  const ses=hist().sessions.filter(s=>daysAgo(s.start)<7),done=l.filter(isDone).length;
+  return `<section class="cine spot" aria-label="${now.t}" style="--sys:${sysOf(g)[1]}">${CINEMA.back(g)}
+  <div class="front">${cover(g)}<div class="say"><p class="kick">${now.t}</p><h1><a href="#/game/${g.id}">${esc(g.title)}</a></h1><p class="soft">${esc([g.sysName,g.genre,g.date.slice(0,4),g.seconds>=30?hours(g.seconds)+' played':''].filter(Boolean).join(', '))}</p><p class="lede" data-about="${g.id}" data-short="1"></p><div class="set">${playBtn(g,1)}<a class="btn big" href="#/game/${g.id}">See the game</a></div></div></div>
+  ${tops.length>1?`<div class="picks4" role="group" aria-label="Show at the top">${tops.map((x,i)=>`<button data-do="lead" data-n="${i}" data-k="lead${i}" aria-pressed="${x==now}"><span class="thumb">${cover(x.g)}</span><span><small>${x.t}</small><b>${esc(x.g.title)}</b></span></button>`).join('')}</div>`:''}</section>
+  ${cont.length?`<section class="stack"><div class="head"><h2>Continue playing</h2><a class="link" href="#/history">Full history</a></div><div class="resume">${cont.map(x=>`<article>${shotOf(x)?`<img class="behind" src="${shotOf(x)}" alt="" loading="lazy">`:''}<a class="pic" href="#/game/${x.id}" tabindex="-1" aria-hidden="true">${cover(x)}</a><div><a href="#/game/${x.id}"><b>${esc(x.title)}</b></a><p>${esc(sysOf(x)[0])}</p><p>${[time(x.seconds),ago(x.last).toLowerCase()].filter(Boolean).join(', ')}</p>${x.note?`<p>“${esc(x.note.length>58?x.note.slice(0,56)+'...':x.note)}”</p>`:''}</div>${on(x)?'<span class="soft">Running</span>':x.need?'<span></span>':`<button class="btn go" data-do="launch" data-id="${x.id}" aria-label="Continue ${esc(x.title)}">${PLAY}</button>`}</article>`).join('')}</div></section>`:''}
+  ${KIT.shelf('Recently added',row(added),{key:'added',href:'#/collection/added'})}
+  ${played.length>3?KIT.shelf('Recently played',row(played.slice(0,16),lastly),{key:'played',href:'#/collection/played'}):''}
+  ${favs.length?KIT.shelf('Favorites',row(favs),{key:'favs'}):''}
+  ${cons.length>1?`<section class="stack"><h2>Browse by console</h2><div class="shelves">${cons.map(([k,n])=>`<a href="#/library" data-sys="${k}" data-k="b${k}" style="--c:${SYS[k][1]}"><svg class="kit" viewBox="0 0 48 48" aria-hidden="true">${DRAWN[MACHINE[k]||'pad']}</svg><b>${esc(SYS[k][0])}</b><span>${n1(n,'game')}</span></a>`).join('')}</div></section>`:''}
+  ${mine.length?`<section class="stack"><div class="head"><h2>Your collections</h2><a class="link" href="#/collections">See all</a></div><div class="tiles">${mine.map(c=>tile('#/collection/'+c.id,c.name,c.list)).join('')}</div></section>`:''}
+  <div class="duo"><section class="panel stack"><h2>Can't decide?</h2><div class="pick">${CAT}<div><p>Let the cat put a paw on one.</p><div class="set"><button class="btn go" data-do="random" data-k="random">Pick a random game</button><a class="btn" href="#/roulette">Spin the wheel</a></div><label class="check"><input type="checkbox" id="skipdone" ${store('skipdone')?'checked':''}> Skip games I've completed</label></div></div></section>
+  <section class="panel stack"><div class="head"><h2>Your last seven days</h2><a class="link" href="#/stats">Statistics</a></div><dl class="glance"><div><dt>Played</dt><dd class="num">${hours(sum(ses,s=>s.seconds))}</dd></div><div><dt>Sessions</dt><dd class="num">${ses.length}</dd></div><div><dt>Different games</dt><dd class="num">${new Set(ses.map(s=>s.game)).size}</dd></div><div><dt>Completed so far</dt><dd class="num">${done} of ${l.length.toLocaleString()}</dd></div></dl></section></div>`;
 }
-
 const AIMED={open:['With active goals',g=>g.aims?.some(a=>!a.done)],done:['With completed goals',g=>g.aims?.some(a=>a.done)]},SORTS={sys:'Console',title:'Title',time:'Play time',added:'Recently added',last:'Recently played',rating:'Your rating',year:'Release date'},RATES={'9':[9,10,'Rated 9-10'],'7':[7,8,'Rated 7-8'],'5':[5,6,'Rated 5-6'],'1':[1,4,'Below 5'],'0':[0,0,'Not rated']};
 function filtered(){
   const q=plain(F.q.trim());
@@ -253,20 +269,24 @@ function filtered(){
 }
 const table=l=>`<div class="scroll panel"><table class="list"><tr><th></th><th>Title</th><th>Console</th><th>Genre</th><th>Released</th><th>Status</th><th class="num">Rating</th><th class="num">Played</th><th>Last played</th></tr>${l.map(g=>`<tr><td><span class="thumb">${cover(g)}</span></td><td><a href="#/game/${g.id}" data-k="g${g.id}">${esc(g.title)}</a></td><td>${esc(sysOf(g)[0])}</td><td>${esc(g.genre)}</td><td class="soft">${esc(g.date.slice(0,4))}</td><td>${status(g)}</td><td class="num">${g.rating||''}</td><td class="num">${g.seconds>=30?hours(g.seconds):''}</td><td class="soft">${g.last?ago(g.last):''}</td></tr>`).join('')}</table></div>`;
 function shelves(l){
-  const some=l.slice(0,limit),bySys=F.sort=='sys'&&!F.sys;
-  return (F.view=='list'?table(some):`<div class="grid">${some.map((g,i)=>(bySys&&(!i||some[i-1].sys!=g.sys)?`<div class="label"><h2>${esc(g.sysName)}</h2><span class="num">${l.filter(x=>x.sys==g.sys).length}</span></div>`:'')+card(g,F.sort=='time'&&g.seconds>=30?hours(g.seconds):F.sort=='rating'&&g.rating?g.rating+' out of 10':F.sort=='year'&&g.date?esc(g.date.slice(0,4)):F.sort=='last'&&g.last?ago(g.last):'')).join('')}</div>`)+(l.length>limit?'<div class="more"></div>':'');
+  const some=l.slice(0,limit),bySys=F.sort=='sys'&&!F.sys,even=bySys||!!F.sys&&F.sys!='other';
+  return (F.view=='list'?table(some):`<div class="grid">${some.map((g,i)=>(bySys&&(!i||some[i-1].sys!=g.sys)?`<div class="label"><h2>${esc(g.sysName)}</h2><span class="num">${l.filter(x=>x.sys==g.sys).length}</span></div>`:'')+card(g,F.sort=='time'&&g.seconds>=30?hours(g.seconds):F.sort=='rating'&&g.rating?g.rating+' out of 10':F.sort=='last'&&g.last?ago(g.last):'',even)).join('')}</div>`)+(l.length>limit?'<div class="more"></div>':'');
 }
 function library(){
   if(!games().length)return firstRun();
-  const all=games(),l=filtered(),genres=[...new Set(all.map(g=>g.genre).filter(Boolean))].sort(abc.compare),years=[...new Set(all.map(g=>g.date.slice(0,4)).filter(Boolean))].sort().reverse(),cons=ORDER.filter(k=>all.some(g=>(SYS[g.sys]?g.sys:'other')==k)),any=F.sys||F.genre||F.year||F.status||F.rate||F.aim||F.fav||F.hidden||F.q;
+  const all=games(),l=filtered(),genres=[...new Set(all.map(g=>g.genre).filter(Boolean))].sort(abc.compare),years=[...new Set(all.map(g=>g.date.slice(0,4)).filter(Boolean))].sort().reverse(),cons=countBy(all.filter(g=>F.hidden?g.hidden:!g.hidden)),any=F.sys||F.genre||F.year||F.status||F.rate||F.aim||F.fav||F.hidden||F.q;
   const pick=(id,label,opts)=>`<select data-f="${id}" data-k="f${id}" aria-label="${label}" class="${F[id]?'on':''}">${opt('',label,F[id])}${opts.map(o=>opt(o[0],o[1],F[id])).join('')}</select>`;
-  return `<div class="head"><div><h1>${F.hidden?'Hidden games':F.fav?'Favorites':F.sys?esc(sysLong(F.sys)):'Library'}</h1><p>${any?`${n1(l.length,'game')} of ${all.length.toLocaleString()}`:n1(l.length,'game')}</p></div><a class="btn" href="#/compare">Compare games</a><a class="btn" href="#/duplicates">Find duplicates</a><button class="btn" data-do="rescan" data-k="rescan" ${S.busy?'disabled':''}>Rescan library</button></div>
-  <div class="stack"><div class="filters six">${pick('sys','Any console',cons.map(k=>[k,sysLong(k)]))}${pick('genre','Any genre',[...genres.map(x=>[x,x]),['?','No genre yet']])}${pick('year','Any year',[...years.map(x=>[x,x]),['?','No date yet']])}${pick('status','Any status',[['new',STATUS['']],['playing',STATUS.playing],['done',STATUS.done],['full',STATUS.full]])}${pick('rate','Any rating',['9','7','5','1','0'].map(k=>[k,RATES[k][2]]))}${pick('aim','Any goals',Object.entries(AIMED).map(([k,a])=>[k,a[0]]))}
-  <button class="btn" data-do="favs" data-k="favs" aria-pressed="${F.fav}" ${F.fav?'style="background:var(--accent);color:var(--on)"':''}>Favorites</button>${all.some(g=>g.hidden)?`<button class="btn" data-do="hiddens" data-k="hiddens" aria-pressed="${F.hidden}" ${F.hidden?'style="background:var(--accent);color:var(--on)"':''}>Hidden</button>`:''}${any?'<button class="link" data-do="clear">Clear filters</button>':''}
-  <span class="end"><select data-f="sort" data-k="fsort" aria-label="Sort by">${Object.entries(SORTS).map(o=>opt(o[0],'Sort: '+o[1].toLowerCase(),F.sort)).join('')}</select>${seg('view',F.view,[['grid','Grid'],['list','List']])}</span></div></div>
-  ${l.length?`<section aria-label="Games">${shelves(l)}</section>`:`<section class="empty"><h2>${F.q?`No game here called “${esc(F.q)}”.`:'No games match these filters.'}</h2><button class="btn" data-do="clear">Clear filters</button></section>`}`;
+  const words={genre:F.genre=='?'?'No genre yet':F.genre,year:F.year=='?'?'No date yet':F.year,status:F.status&&STATUS[F.status=='new'?'':F.status],rate:F.rate&&RATES[F.rate][2],aim:F.aim&&AIMED[F.aim][0],q:F.q&&`“${F.q}”`},set=Object.entries(words).filter(x=>x[1]),more=['year','rate','aim'].filter(k=>F[k]).length,wide=F.more||more>0;
+  const total=cons.reduce((n,x)=>n+x[1],0),dis=S.busy?'disabled':'';
+  return `<div class="head"><div><h1>${F.hidden?'Hidden games':F.fav?'Favorites':F.sys?esc(sysLong(F.sys)):'My Library'}</h1><p role="status">${any?`${n1(l.length,'game')} of ${all.filter(g=>!g.hidden).length.toLocaleString()}`:n1(l.length,'game')}</p></div><a class="btn" href="#/compare">${ic('compare')}Compare</a><a class="btn" href="#/duplicates">${ic('twins')}Duplicates</a><button class="btn" data-do="rescan" data-k="rescan" ${dis}>${ic('refresh')}Rescan</button></div>
+  <div class="stack"><div class="strips" role="group" aria-label="Console"><button class="chip" data-do="con" data-v="" data-k="con" aria-pressed="${!F.sys}">All <span class="num">${total.toLocaleString()}</span></button>${cons.map(([k,n])=>`<button class="chip" data-do="con" data-v="${k}" data-k="con${k}" aria-pressed="${F.sys==k}"><i style="--c:${SYS[k][1]}"></i>${SYS[k][0]} <span class="num">${n}</span></button>`).join('')}</div>
+  <div class="filters">${pick('genre','Any genre',[...genres.map(x=>[x,x]),['?','No genre yet']])}${pick('status','Any status',[['new',STATUS['']],['playing',STATUS.playing],['done',STATUS.done],['full',STATUS.full]])}
+  ${wide?pick('year','Any year',[...years.map(x=>[x,x]),['?','No date yet']])+pick('rate','Any rating',['9','7','5','1','0'].map(k=>[k,RATES[k][2]]))+pick('aim','Any goals',Object.entries(AIMED).map(([k,a])=>[k,a[0]])):''}${more?'':`<button class="btn" data-do="morefilters" data-k="morefilters" aria-expanded="${wide}">${ic('filter')}${wide?'Fewer filters':'More filters'}</button>`}
+  <button class="btn" data-do="favs" data-k="favs" aria-pressed="${F.fav}">${ic('heart')}Favorites</button>${all.some(g=>g.hidden)?`<button class="btn" data-do="hiddens" data-k="hiddens" aria-pressed="${F.hidden}">Hidden</button>`:''}
+  <span class="end">${F.view=='list'?'':`<label class="sizer" title="Size of the covers">${ic('picture')}<input type="range" id="size" data-k="size" min="120" max="260" step="4" value="${F.w}" aria-label="Size of the covers"></label>`}<select data-f="sort" data-k="fsort" aria-label="Sort by">${Object.entries(SORTS).map(o=>opt(o[0],'Sort: '+o[1].toLowerCase(),F.sort)).join('')}</select>${seg('view',F.view,[['grid',ic('grid')+'Grid'],['list',ic('list')+'List']])}</span></div>
+  ${set.length||any?`<div class="fresh">${set.map(([k,t])=>`<button class="chip" data-do="unfilter" data-f="${k}" data-k="u${k}" aria-label="Remove the filter ${esc(t)}">${esc(t)}${ic('close')}</button>`).join('')}<button class="link" data-do="clear">Clear filters</button></div>`:''}</div>
+  ${l.length?`<section aria-label="Games">${shelves(l)}</section>`:`<section class="empty"><h2>${F.q?`No game here called “${esc(F.q)}”.`:'No games match these filters.'}</h2><p>${F.q?'Check the spelling, or look for it in the Game Store.':'Take one away to see more.'}</p><div class="set"><button class="btn go" data-do="clear">Clear filters</button>${F.q?'<a class="btn" href="#/store">Game Store</a>':''}</div></section>`}`;
 }
-
 const KINDS={walkthrough:'Walkthrough',guide:'Strategy guide',manual:'Manual',wiki:'Wiki',other:'Other'};
 // How sure it is that this game runs: what happened here before, and what the emulator says it opens.
 function fitting(g){
@@ -337,16 +357,10 @@ function profile(){
 }
 
 function emulators(){
-  const dis=S.busy?'disabled':'',gs=S.games,noart=gs.filter(g=>g.art!='box').length,noinfo=gs.filter(g=>!g.genre&&!g.dev&&!g.date).length;
   return `${CENTER.list()}
-  <section class="panel stack"><div class="head"><div><h2>Game folders</h2><p>I look inside these, subfolders too, and notice when games come and go. Name folders after the console, like “PS1” or “SNES”, for discs and zip files.</p></div><button class="btn" data-do="rescan" data-k="rescan" ${dis}>Rescan library</button><button class="btn go" data-do="addfolder" data-k="addfolder">Add a folder</button></div>
-  <ul class="links">${S.folders.map((f,i)=>`<li><span>${esc(f.path)}${f.missing?'<small class="warn">Not found right now. Its games are kept until it comes back.</small>':''}</span><button class="x" data-do="removefolder" data-i="${i}" aria-label="Remove ${esc(f.path)}">Remove</button></li>`).join('')||'<li><span class="soft">No folders yet.</span></li>'}</ul></section>
-  <section class="panel stack"><h2>Pictures and details</h2><p class="soft">${gs.length?[noart?`${n1(noart,'game')} without a cover`:'Every game has a cover',noinfo?`${n1(noinfo,'game')} without details`:'every game has details'].join(', ')+'.':'These arrive once you have games.'} Covers and release facts come from the public libretro collection on GitHub. Descriptions and museum pages come from Wikipedia and Wikimedia, so the names of your games are sent there to look them up.</p>
-  <div class="set"><button class="btn" data-do="art" data-k="art" ${dis||(gs.length?'':'disabled')}>Look for pictures</button><button class="btn" data-do="info" data-k="info" ${dis||(gs.length?'':'disabled')}>Look up details</button></div>
-  <div><label class="check"><input type="checkbox" data-set="autoArt" ${S.autoArt?'checked':''}> Get covers and screenshots for new games</label><label class="check"><input type="checkbox" data-set="castArt" ${S.castArt?'checked':''}> Show characters' pictures from their Wikipedia articles</label><label class="check"><input type="checkbox" data-set="autoInfo" ${S.autoInfo?'checked':''}> Look up details for new games</label><label class="check"><input type="checkbox" data-set="fullscreen" ${S.fullscreen?'checked':''}> Start games in full screen</label></div></section>
-  <section class="set"><button class="btn" data-do="shortcut">${LINUX?'Add it to my apps menu and desktop':'Put a shortcut on my desktop'}</button><p class="soft">Arrow keys or a controller move around, Enter or A opens, Escape or B goes back, / jumps to search. Version ${esc(document.documentElement.dataset.version)}</p></section>`;
+  ${SETTINGS.folders()}
+  <section class="panel"><div class="head"><div><h2>Pictures, details and playing in full screen</h2><p>These are on the settings page now, together with updates and the desktop shortcut.</p></div><a class="btn" href="#/settings" data-k="tosettings">${ic('settings')}Settings</a></div></section>`;
 }
-
 function duplicates(){
   if(!dupes){if(!sample)ask('duplicates').then(r=>{if(r){dupes=r;if(route().page=='duplicates')draw(true)}});if(sample)dupes={same:[],alike:[]}}
   const list=(l,why)=>l.map(ids=>ids.map(byId).filter(g=>g&&!g.hidden)).filter(x=>x.length>1).map(x=>`<section class="panel stack"><div><h3>${esc(x[0].title)}</h3><p class="soft">${why}</p></div><table>${x.map(g=>`<tr><td><a class="link" href="#/game/${g.id}">${esc(g.path)}</a></td><td class="num">${size(g.size)}</td><td class="num">${g.seconds>=30?hours(g.seconds):'Not played'}</td><td class="num"><button class="link" data-do="hideone" data-id="${g.id}">Hide this one</button></td></tr>`).join('')}</table></section>`).join('');
@@ -363,12 +377,13 @@ function tune(){
   const slide=(key,t,a,b,u)=>`<label class="slide">${t}<input type="range" data-slide="${key}" data-k="sl${key}" min="${a}" max="${b}" value="${d[key]}"><span class="num">${d[key]}${u}</span></label>`,has=bgUrl(d);
   p.innerHTML=`<div class="in"><div><h1 style="font-size:28px">Customize</h1><p style="margin-top:8px">Changes show straight away, but nothing is kept until you press Save.</p></div><p role="alert" hidden></p>
   <section><h2>You</h2><div class="pick">${face(84,d)}<div><input id="myname" data-k="name" maxlength="24" value="${esc(d.name)}" placeholder="Your name" aria-label="Your name" autocomplete="off" style="width:100%"><div class="set"><button class="btn" data-do="pickme" data-k="pickme">${meUrl(d)?'Change picture':'Choose a picture'}</button>${meUrl(d)?'<button class="link" data-do="dropme">Remove</button>':''}</div></div></div></section>
-  ${SHOWCASE.editor()}
+  ${route().page=='profile'?SHOWCASE.editor():''}
   <section><h2>Theme</h2><div class="themes">${Object.entries(THEMES).map(([id,t])=>`<button data-theme-id="${id}" data-k="t${id}" style="--p:${t[1]};--q:${t[2]};--i:${contrast('#ffffff',t[1])>4.5?'#fff':'#1b1712'}" aria-pressed="${d.theme==id}">${t[0]}</button>`).join('')}</div></section>
   <section><h2>Accent color</h2>${sw('accent',ACCENTS)}</section>
   <section><h2>Background color</h2>${sw('bgColor',PAGECOLORS)}</section>
   <section><h2>Background picture</h2><div class="set"><button class="btn" data-do="pickbg" data-k="pickbg">${has?'Change picture':'Choose a picture'}</button>${has?'<button class="link" data-do="dropbg">Remove</button>':''}</div>${has?`<label class="check"><input type="checkbox" id="bgon" data-k="bgon" ${d.bgOn?'checked':''}> Show the picture</label>`:''}${has&&d.bgOn?slide('bgBright','Brightness',10,100,'%')+slide('bgBlur','Blur',0,40,'')+slide('bgOpacity','Opacity',10,100,'%')+'<p>If a picture is too bright or busy to read over, it is toned down just enough behind the text.</p>':''}
   <p style="margin-top:10px">Pictures are checked for adult content on this PC before they are used. They are never uploaded, and your original file is never changed.</p></section>
+  ${route().page=='profile'?'':SHOWCASE.editor()}
   <section><button class="btn" data-do="resetlook" data-k="reset">Reset to the original look</button></section></div><div class="end"><button class="btn go" data-do="savelook" data-k="save">Save</button><button class="btn" data-do="cancellook" data-k="cancel">Cancel</button></div>`;
   p.hidden=false;p.querySelector('.in').scrollTop=top;if(k)p.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({preventScroll:true});
   dress();
@@ -430,12 +445,13 @@ async function setCover(how,x){const g=covered(),r=await api('setcover',{id:g.id
 
 const here=()=>route().id,edit=body=>api('game',{id:here(),...body});
 
-const acts={...MUSEUM.acts,...ROULETTE.acts,...WISHLIST.acts,...PEOPLE.acts,...COMPARE.acts,...MUSIC.acts,...NEWS.acts,...DOWNLOADS.acts,...CENTER.acts,...STORE.acts,...AIMS.acts,...HEALTH.acts,...FORYOU.acts,...SHOWCASE.acts,...CINEMA.acts,...CAST.acts,
+const acts={...MUSEUM.acts,...ROULETTE.acts,...WISHLIST.acts,...PEOPLE.acts,...COMPARE.acts,...MUSIC.acts,...NEWS.acts,...DOWNLOADS.acts,...CENTER.acts,...STORE.acts,...AIMS.acts,...HEALTH.acts,...FORYOU.acts,...SHOWCASE.acts,...CINEMA.acts,...CAST.acts,...KIT.acts,...SETTINGS.acts,
   back:()=>history.length>1?history.back():location.hash='#/',
   launch:async b=>{const g=byId(b.dataset.id);await saveMemo();if(await api('launch',{id:g.id})){MUSIC.pause();say('Starting '+g.title)}},
   random:()=>{const skip=$('#skipdone')?.checked,l=visible().filter(g=>!skip||!isDone(g)),r=l.filter(g=>!g.need),p=r.length?r:l;if(!p.length)return say(skip&&visible().length?'You have completed them all. Untick the box to pick from everything.':'There are no games to pick from yet.');const g=p[Math.random()*p.length|0];location.hash='#/game/'+g.id;say('The cat put its paw on this one.')},
   sample:()=>{sample=true;draw();scrollTo(0,0)},unsample:()=>{sample=false;dupes=null;F.sys='';location.hash='#/';draw()},
   // library
+  lead:b=>{lead=+b.dataset.n;draw(true)},con:b=>setF({sys:b.dataset.v}),morefilters:()=>setF({more:!F.more}),unfilter:b=>{const k=b.dataset.f;if(k=='q')$('#q').value='';setF({[k]:''})},
   rescan:async()=>{dupes=null;const n=S.games.length;if(!await api('rescan'))return;await quiet();const k=S.games.length-n;say(k?`${n1(Math.abs(k),'game')} ${k>0?'added':'gone'}.`:'Everything is up to date.')},
   favs:()=>setF({fav:!F.fav}),hiddens:()=>setF({hidden:!F.hidden}),clear:()=>{$('#q').value='';setF({sys:'',genre:'',year:'',status:'',rate:'',aim:'',fav:false,hidden:false,q:''})},
   genre:b=>{setF({sys:'',genre:b.dataset.g,year:'',status:'',rate:'',aim:'',fav:false,hidden:false,q:''},1);location.hash='#/library'},
@@ -504,6 +520,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{
   const t=e.target,d=t.dataset;
   if(t.id=='q'){F.q=t.value;limit=120;if(route().page!='library'){if(t.value)location.hash='#/library'}else draw(true)}
+  else if(t.id=='size'){document.documentElement.style.setProperty('--w',t.value+'px');setF({w:+t.value},1)}
   else if(t.id=='pickq'){const q=plain(t.value.trim());$$('.pickgames label').forEach(l=>l.hidden=!l.dataset.t.includes(q))}
   else if(t.id=='myname'){draft.name=t.value.trim().slice(0,24);dress();redo()}
   else if(d.slide){draft[d.slide]=+t.value;t.nextElementSibling.textContent=t.value+(d.slide=='bgBlur'?'':'%');dress()}
@@ -516,7 +533,7 @@ document.addEventListener('pointermove',e=>{const t=e.target.closest?.('[data-ti
 const spots={};
 history.scrollRestoration='manual';
 addEventListener('scroll',()=>{
-  spots[at]=scrollY;tip.hidden=true;
+  spots[at]=scrollY;tip.hidden=true;CINEMA.reading();
   const m=$('.more');if(m&&m.getBoundingClientRect().top<innerHeight+900){limit+=120;draw(true)}   // big libraries are drawn a stretch at a time
 },{passive:true});
 addEventListener('hashchange',async()=>{
@@ -536,7 +553,7 @@ function move(dx,dy){
     const off=dx?Math.max(0,Math.abs(y)-(a.height+b.height)/2+6):Math.max(0,Math.abs(x)-(a.width+b.width)/2+6),s=f+off*3+Math.abs(dx?y:x)*.12;if(s<bs){bs=s;best=e}}
   if(best){best.focus({preventScroll:true});best.scrollIntoView({block:best.closest('#top,#side')?'nearest':'center',inline:'nearest'})}
 }
-const goBack=()=>{if($('dialog[open]'))$('dialog[open]').close();else if(draft)acts.cancellook();else if(MUSEUM.shut());else if(route().page!='home')acts.back()};
+const goBack=()=>{if($('dialog[open]'))$('dialog[open]').close();else if(KIT.isOpen())KIT.close();else if(draft)acts.cancellook();else if(MUSEUM.shut());else if(route().page!='home')acts.back()};
 document.addEventListener('keydown',e=>{
   const field=/INPUT|SELECT|TEXTAREA/.test(e.target.tagName),m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
   if(m&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&(!field||e.target.type=='checkbox'||e.target.id=='q'&&e.key=='ArrowDown'||e.target.tagName=='SELECT'&&m[0])){e.preventDefault();move(...m)}

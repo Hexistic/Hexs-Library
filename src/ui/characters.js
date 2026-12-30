@@ -197,7 +197,7 @@ document.addEventListener('input',e=>{if(e.target.id!='cq')return;const was=Obje
 document.addEventListener('change',e=>{const k=e.target.dataset?.cq;if(k){refilter(k,e.target.value);draw(true)}else if(e.target.id=='castnote')api('castnote',{id:e.target.dataset.id,text:e.target.value})});
 addEventListener('hashchange',()=>{last='';limit_=60});
 
-return{pages:{characters,character,castset},panel,shelf,article,load,after:()=>bio(),everyone,owned,find,inGame,gamesOf,
+return{pages:{characters,character,castset},panel,shelf,article,load,after:()=>bio(),everyone,owned,find,inGame,gamesOf,ready:()=>!!base,
   title:r=>r.page=='character'?base&&one(r.id)?.name||'Character':r.page=='castset'?S.castSets.find(x=>x.id==r.id)?.name||'Collection':'',
   seg:(k,v)=>{if(k=='castall')refilter('all',v)},
   acts:{

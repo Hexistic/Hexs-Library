@@ -15,6 +15,35 @@ namespace HexsLibrary
         public const string CoreSite = "https://buildbot.libretro.com/nightly/windows/x86_64/latest/";
         public const string RetroArch = "/windows/x86_64/RetroArch.7z", Dolphin = "Windows x64";
 
+        // ---------- new versions of the library ----------
+
+        public const string Ending = ".exe";
+        public const int Beta = 0; // which beta this is; 0 for a finished version
+        public static readonly System.Text.RegularExpressions.Regex Release = new System.Text.RegularExpressions.Regex(@"^Hexs-Library-[\d.]+\.zip\z");
+        /// The file this program was started from.
+        public static string Self { get { return System.Reflection.Assembly.GetExecutingAssembly().Location; } }
+        /// Starts a program with one word and gives the one line it answers, or "" when it doesn't.
+        public static string Ask(string exe, string arg)
+        {
+            try
+            {
+                using (var p = Process.Start(new ProcessStartInfo(exe, arg) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, WorkingDirectory = Path.GetDirectoryName(exe) }))
+                {
+                    var said = p.StandardOutput.ReadToEndAsync();
+                    if (!p.WaitForExit(60000)) { try { p.Kill(); } catch (InvalidOperationException) { } return ""; }
+                    return p.ExitCode == 0 && said.Wait(5000) ? said.Result.Trim() : "";
+                }
+            }
+            catch (System.ComponentModel.Win32Exception) { return ""; }
+        }
+        /// Puts a new file in the place of one that is in use. The old one stays next to it. Windows allows a running program to be renamed, but not overwritten.
+        public static void Replace(string fresh, string me, string old)
+        {
+            try { File.Replace(fresh, me, old, true); return; } catch (IOException) { if (!File.Exists(me) || !File.Exists(fresh)) throw; } catch (UnauthorizedAccessException) { }
+            File.Move(me, old);
+            try { File.Move(fresh, me); } catch (Exception) { File.Move(old, me); throw; }
+        }
+
         // ---------- paths ----------
 
         /// A folder with a single slash at its end, so that what is inside it can be told from what only starts the same.

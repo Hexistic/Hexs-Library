@@ -1,0 +1,31 @@
+/* Settings, the notice about a new version, and the tabs on a game's page. Colors come from the chosen theme, like everywhere else. */
+.setup{display:grid;grid-template-columns:210px minmax(0,860px);gap:28px;align-items:start}
+.setnav{position:sticky;top:76px;display:grid;gap:2px}.setnav button{display:flex;align-items:center;gap:12px;min-height:40px;padding:0 12px;border-radius:calc(var(--rad)*.7);color:var(--soft);font-weight:500;text-align:left;transition:background .14s,color .14s}.setnav button:hover{background:var(--panel2);color:var(--ink)}
+.setlist{gap:18px}.setlist>section{scroll-margin-top:80px}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:10px 24px;padding:13px 0;border-top:1px solid var(--edge);min-height:58px}.opt:first-child{border-top:0}
+.opt>:first-child{flex:1}.opt b{font-weight:600;display:block}.opt p,.opt span.soft{display:block;font-size:14px;color:var(--soft)}label.opt{cursor:pointer}.opt>.set{flex:none;justify-content:flex-end}
+.keys{list-style:none;margin:0;padding:0}.keys li{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:9px 0;border-top:1px solid var(--edge)}.keys li:first-child{border:0}
+.keys kbd{display:inline-block;font:600 13px/26px var(--num);min-width:28px;padding:0 9px;text-align:center;border-radius:6px;background:var(--panel2);box-shadow:inset 0 0 0 1px var(--edge2),0 2px 0 var(--edge2)}
+
+/* ---------- updates ---------- */
+.uphead{display:flex;align-items:center;gap:14px}.uphead>div{flex:1}.uphead>.ic{width:44px;height:44px;padding:10px;border-radius:calc(var(--rad)*.8);background:var(--panel2);color:var(--good)}.uphead.new>.ic,#newer .uphead>.ic{background:var(--accent);color:var(--on)}#newer .uphead.bad>.ic{background:var(--bad);color:#250500}
+.uphead p{color:var(--soft)}.uphead.new p{color:var(--mark);font-weight:600}.uphead small{display:block;font-size:14px;color:var(--soft)}.uphead b{display:block;font:var(--dw) 20px/1.2 var(--disp)}
+.versions{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.versions>div{background:var(--panel2);border-radius:calc(var(--rad)*.8);padding:12px 16px}.versions dt{font-size:14px}.versions dd{font-weight:600;font-size:17px}
+.release{display:grid;gap:12px;padding-top:4px}.release h3 .soft{font-weight:400;font-size:14px;margin-left:6px}
+.gist{display:grid;gap:8px;overflow-wrap:anywhere}.gist ul{margin:0;padding-left:20px;display:grid;gap:4px}.gist li::marker{color:var(--mark)}.gist.full{gap:12px;max-height:56dvh;overflow:auto;padding-right:8px}.gist.full h3{margin-top:6px}
+.uprun{display:grid;gap:8px}.uprun .meter{height:8px}.uprun .meter i{transition:width .4s linear}.uprun [data-upgot]{font-size:14px;min-height:20px}
+#newer{position:fixed;right:22px;bottom:22px;z-index:19;width:min(430px,calc(100vw - 32px));display:grid;gap:14px;background:var(--panel);border-radius:calc(var(--rad)*1.25);padding:20px;box-shadow:inset 0 0 0 1px var(--edge2),var(--float);animation:rise .28s var(--ease)}
+#newer .gist{font-size:15px;max-height:32dvh;overflow:auto}#newer .btn{padding:0 15px}
+body.music #newer{bottom:112px}dialog[open]~#newer{visibility:hidden}
+#away{position:fixed;inset:0;z-index:40;display:grid;place-items:center;text-align:center;background:var(--page);animation:in .3s}#away>div{display:grid;gap:14px;justify-items:center}#away .busy i{width:30px;height:33px}#away h2{font:var(--dw) 28px/1.2 var(--disp)}#away p{color:var(--soft);max-width:46ch}
+
+/* ---------- the tabs on a game's page ---------- */
+.tabs{position:sticky;top:62px;z-index:2;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:-14px calc(var(--padx)*-1) -8px;padding:8px var(--padx);background:var(--top,var(--page));box-shadow:0 1px 0 var(--edge)}
+.tabs button{flex:none;min-height:38px;padding:0 14px;border-radius:calc(var(--rad)*.7);color:var(--soft);font-weight:600;font-size:14.500px;transition:background .14s,color .14s}.tabs button:hover{background:var(--panel2);color:var(--ink)}.tabs button.at{color:var(--ink);box-shadow:inset 0 -3px 0 var(--accent);border-radius:0}
+.glance{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.glance dd{font-size:24px;font-weight:600;line-height:1.2}.glance dt{font-size:14px}
+
+@media(max-width:980px){.setup{grid-template-columns:minmax(0,1fr)}.setnav{position:static;display:flex;overflow-x:auto;scrollbar-width:none}.setnav button{flex:none}}
+@media(max-width:620px){.versions{grid-template-columns:minmax(0,1fr)}.opt:not(label){flex-wrap:wrap}#newer{right:16px;bottom:16px}.uphead{flex-wrap:wrap}.uphead>div{flex:1 1 180px}}
+
+/* every surface has the same hairline */
+.goal:not(.got),.side:not(.bare),.story:not(.official),.job:not(.bad),.star,.cards article,.hero,.check-card{box-shadow:inset 0 0 0 1px var(--edge)}.goal.got{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 60%,transparent)}.official{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 60%,transparent)}.job.bad{box-shadow:inset 0 0 0 1px var(--bad)}.said{transition:background .14s}

@@ -18,7 +18,7 @@ namespace HexsLibrary
 
     public static class Media
     {
-        public static readonly string[] Parts = { "about", "gallery", "trailers", "cast", "aims", "review", "stuck", "sessions", "progress", "notes", "music", "wish", "details", "fitting", "file" };
+        public static readonly string[] Parts = { "about", "gallery", "trailers", "cast", "like", "aims", "review", "stuck", "sessions", "progress", "notes", "music", "wish", "details", "fitting", "file" };
         public static List<Part> Clean(List<Part> l) { return (l ?? new List<Part>()).Where(p => p != null && Parts.Contains(p.id)).GroupBy(p => p.id).Select(g => g.First()).ToList(); }
         public static List<Clip> Clean(List<Clip> l) { return (l ?? new List<Clip>()).Where(c => c != null && Regex.IsMatch(c.id ?? "", @"^[\w-]{11}\z")).ToList(); }
 

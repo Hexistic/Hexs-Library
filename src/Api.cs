@@ -68,7 +68,7 @@ namespace HexsLibrary
                     artNote = ArtNote,
                     infoNote = InfoNote,
                     launchNote = Play.Note, launchNoteAt = Play.NoteAt, launchNoteGame = Play.NoteGame,
-                    playing = Play.Now(), dl = Downloads.Summary(),
+                    playing = Play.Now(), dl = Downloads.Summary(), up = Updates.State(false),
                     Data.me, people = Data.people.Select(p => new { p.id, name = p.id == Data.me ? Data.name : p.name, meV = p.id == Data.me ? Data.meV : p.meV, accent = p.id == Data.me ? Data.accent : p.accent }).ToArray(),
                     Data.feedV, Data.musicV, tracks = Data.tracks.Count, fresh = Data.won.Where(w => !w.seen).Select(w => w.id).ToArray(),
                     Data.fullscreen, Data.storeKnown, Data.autoArt, Data.autoInfo, Data.histV, Data.visits, Data.shows, Data.passed, Data.page, Data.castFavs, Data.castSets, Data.castNotes, Data.castSeen, Data.cast, Data.castFound, Data.castArt,
@@ -348,7 +348,8 @@ namespace HexsLibrary
                     {
                         if (a.ContainsKey("fullscreen")) Data.fullscreen = (bool)a["fullscreen"];
                         if (a.ContainsKey("autoArt")) Data.autoArt = (bool)a["autoArt"];
-                    if (a.ContainsKey("storeKnown")) Data.storeKnown = (bool)a["storeKnown"];
+                        if (a.ContainsKey("upAuto")) Data.upAuto = (bool)a["upAuto"];
+                        if (a.ContainsKey("storeKnown")) Data.storeKnown = (bool)a["storeKnown"];
                         if (a.ContainsKey("castArt")) Data.castArt = (bool)a["castArt"];
                         if (a.ContainsKey("autoInfo")) Data.autoInfo = (bool)a["autoInfo"];
                     }
@@ -515,6 +516,15 @@ namespace HexsLibrary
                     }
                     Save();
                     return State();
+
+                // ----- new versions of the library -----
+                case "upstate": return Updates.State(true);
+                case "upcheck": Updates.Check(); return Updates.State(true);
+                case "upnow": Updates.Start(); return Updates.State(true);
+                case "upcancel": Updates.Cancel(); return Updates.State(true);
+                case "uplater": Updates.Later(); return Updates.State(true);
+                case "upseen": Updates.Seen(); return Updates.State(true);
+                case "uppage": { string url = Updates.Page; if (!quiet) Os.Open(url); return new { url }; }
 
                 case "shortcut":
                     MakeShortcut();
