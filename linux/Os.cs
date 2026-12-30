@@ -127,6 +127,29 @@ namespace HexsLibrary
             }
         }
 
+        /// Starts an emulator. AppImages of the older kind need FUSE 2, which Fedora and others no longer come with, so where it is missing they are asked to unpack themselves instead.
+        public static Process Launch(string exe, string args)
+        {
+            var i = new ProcessStartInfo(exe, args) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) };
+            if (Packed(exe) && !CanMount(exe))
+            {
+                i.EnvironmentVariables["APPIMAGE_EXTRACT_AND_RUN"] = "1";
+                i.EnvironmentVariables["APPIMAGE"] = exe; // so that it is known to be open
+                if (Directory.Exists(exe + ".home")) { i.EnvironmentVariables["HOME"] = exe + ".home"; i.EnvironmentVariables.Remove("XDG_CONFIG_HOME"); i.EnvironmentVariables.Remove("XDG_DATA_HOME"); } // its own folder, which it would have used by itself
+            }
+            return Process.Start(i);
+        }
+        static bool Packed(string exe) { try { return Downloads.Kind(Downloads.Head(exe, 64)) == "appimage"; } catch (IOException) { return false; } catch (UnauthorizedAccessException) { return false; } }
+        static bool CanMount(string exe)
+        {
+            if (!File.Exists("/dev/fuse") || Which("fusermount3") == null && Which("fusermount") == null) return false;
+            if (Encoding.ASCII.GetString(Downloads.Head(exe, 300000)).IndexOf("libfuse.so.2", StringComparison.Ordinal) < 0) return true; // the newer kind brings everything along
+            IntPtr lib;
+            if (!System.Runtime.InteropServices.NativeLibrary.TryLoad("libfuse.so.2", out lib)) return false;
+            System.Runtime.InteropServices.NativeLibrary.Free(lib);
+            return Which("fusermount") != null;
+        }
+
         // ---------- programs ----------
 
         /// A program here is told by its contents, or by a script that is allowed to run.

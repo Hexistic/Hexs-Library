@@ -39,6 +39,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -yq xvfb openbox xdotool imagemagick zenity desktop-file-utils dbus-x11 libsdl2-2.0-0 libegl1 libgl1 libopengl0 pcmanfm x11-utils
           chmod +x Hexs-Library-x86_64.AppImage
+          mkdir -p "$HOME/bin" && printf '#!/bin/sh\nexec /usr/bin/google-chrome --no-first-run "$@"\n' > "$HOME/bin/google-chrome-stable" && chmod +x "$HOME/bin/google-chrome-stable"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
       - run: xvfb-run -a -s "-screen 0 1400x900x24" dbus-run-session -- sh -c 'openbox & python3 linux/test.py Hexs-Library-x86_64.AppImage shots ${{ matrix.part }}'
         env:
           BROWSER_NAME: chrome
@@ -62,7 +64,7 @@ jobs:
     steps:
       - run: |
           cat /etc/fedora-release
-          dnf -yq install git-core python3 curl procps-ng kwin-wayland kdialog dolphin kde-cli-tools plasma-integration breeze-icon-theme xdg-utils ${{ matrix.browser }} dbus-daemon xorg-x11-server-Xvfb xorg-x11-server-Xwayland xdotool ImageMagick desktop-file-utils fuse3 mesa-dri-drivers google-noto-sans-fonts google-noto-sans-cjk-fonts
+          dnf -yq install git-core python3 curl procps-ng kwin-wayland kdialog dolphin kde-cli-tools plasma-integration breeze-icon-theme xdg-utils ${{ matrix.browser }} dbus-daemon xorg-x11-server-Xvfb xorg-x11-server-Xwayland xdotool ImageMagick desktop-file-utils fuse3 mesa-dri-drivers mesa-libEGL mesa-libgbm qt6-qtwayland google-noto-sans-fonts google-noto-sans-cjk-fonts
           echo "--- what a Fedora KDE desktop comes with"
           dnf group info kde-desktop | grep -Ei ' (kdialog|zenity|dolphin|kde-cli-tools|xdg-utils|fuse|firefox)|: *(kdialog|zenity|dolphin|kde-cli-tools)' || true
       - uses: actions/checkout@v7

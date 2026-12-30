@@ -618,7 +618,7 @@ namespace HexsLibrary
             bool full;
             lock (Gate) full = Data.fullscreen;
             string args = Emulators.Arguments(s, g, full);
-            Play.Begin(g, s.name, s.id, () => Process.Start(new ProcessStartInfo(s.path, args) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(s.path) }));
+            Play.Begin(g, s.name, s.id, () => Os.Launch(s.path, args));
             SpinPlayed(g.id);
         }
     }

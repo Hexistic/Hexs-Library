@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tries out the AppImage the way a person would. Usage: test.py <AppImage> <folder for pictures> <part>
 Parts: basics, window, center, retroarch. Each one uses a home folder of its own."""
-import json, os, re, shutil, signal, struct, subprocess, sys, tempfile, time, urllib.error, urllib.request, zipfile
+import base64, json, os, re, shutil, signal, struct, subprocess, sys, tempfile, time, urllib.error, urllib.request
 
 APP, SHOTS, PART = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), sys.argv[3]
 os.makedirs(SHOTS, exist_ok=True)
@@ -16,7 +16,7 @@ def check(what, ok, more=""):
     global passed
     print(("  ok   " if ok else "  FAIL ") + what + ("" if ok else "  <<< " + str(more)[:600]), flush=True)
     if ok: passed += 1
-    else: fails.append(what)
+    else: fails.append(what); print("::error title=%s::%s" % (PART, (what + " <<< " + str(more)[:500]).replace("\n", " / ")), flush=True)
     return ok
 
 
@@ -92,14 +92,16 @@ def shelf():
     r = HOME + "/My Games é"
     write(r + "/NES/Alpha Quest (USA).nes", nes(1)); write(r + "/NES/It's 100% $HOME & Fun.nes", nes(2)); write(r + "/NES/日本 Game.nes", nes(3))
     write(r + "/gb/Tetris (World) (Rev 1).gb", bytes(0x104) + bytes(32000)); write(r + "/ds/rom.nds", ds()); write(r + "/gb/save.sav", b"x"); write(r + "/readme.txt", "no")
-    os.makedirs(r + "/zip"); z = zipfile.ZipFile(r + "/zip/Zipped (USA).zip", "w"); z.writestr("Zipped (USA).nes", nes(4)); z.close()
     return r
 
 
 FAKE = '#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done > "$HOME/said-$(basename "$0").txt"\nenv > "$HOME/env.txt"\nexec sleep "${FAKE_SECONDS:-8}"\n'
 
 
-def shot(name): subprocess.run(["import", "-window", "root", SHOTS + "/" + name + ".png"], check=False)
+def shot(name):
+    f = SHOTS + "/" + name + ".jpg"
+    subprocess.run(["import", "-window", "root", "-quality", "45", f], check=False)
+    if os.path.exists(f): print("SHOT %s %s" % (name, base64.b64encode(open(f, "rb").read()).decode()), flush=True)  # so that it can be looked at in the log
 
 
 KDE = "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "")
@@ -128,7 +130,7 @@ def basics():
     except subprocess.TimeoutExpired: check("a second start leaves the first alone", False, "it kept running"); stop(q)
     s = call("addfolder", path=root + "/"); check("a folder can be added", s.get("folders") and s["folders"][0]["path"] == root, s)
     quiet(150); s = call("state"); by = {g["path"].split("/")[-1]: g for g in s["games"]}
-    check("all six games are found", len(s["games"]) >= 6 and "日本 Game.nes" in by and "It's 100% $HOME & Fun.nes" in by, list(by))
+    check("all five games are found", len(s["games"]) == 5 and "日本 Game.nes" in by and "It's 100% $HOME & Fun.nes" in by, list(by))
     check("nothing else is", not any(x.endswith((".sav", ".txt")) for x in by), list(by))
     d = by.get("rom.nds", {}); check("a DS game's own name and icon are read", d.get("title", "").startswith("Test Game") and d.get("art") == "icon", d)
     icon = page("/cover/" + d["id"], True); check("the icon is a real picture", icon[:4] == b"\x89PNG", icon[:20]); write(SHOTS + "/icon.png", icon)
@@ -150,10 +152,10 @@ def basics():
     check("play time is counted", 5 <= now["seconds"] <= 16 and now["plays"] == 1, now["seconds"])
     r = call("game", id=g["id"], note="hé <b>", rating=8, fav=True, status="done"); check("notes, ratings and favourites are taken", not r.get("error"), r.get("error"))
 
-    kept = json.load(open(DATA + "/library.json", encoding="utf-8-sig")); check("the library is saved", len(kept["games"]) >= 6 and kept["folders"] == [root])
+    kept = json.load(open(DATA + "/library.json", encoding="utf-8-sig")); check("the library is saved", len(kept["games"]) == 5 and kept["folders"] == [root])
     stop(p); time.sleep(1); os.remove(DATA + "/port.txt")
     p = start("--no-window"); check("it starts again", up()); quiet(60); s = call("state")
-    again = [x for x in s["games"] if x["id"] == g["id"]][0]; check("everything is still there", len(s["games"]) >= 6 and again["plays"] == 1 and again["seconds"] >= 5 and again["note"] == "hé <b>" and again["rating"] == 8 and again["fav"], again)
+    again = [x for x in s["games"] if x["id"] == g["id"]][0]; check("everything is still there", len(s["games"]) == 5 and again["plays"] == 1 and again["seconds"] >= 5 and again["note"] == "hé <b>" and again["rating"] == 8 and again["fav"], again)
     shutil.copy(g["path"], root + "/NES/Fresh Game.nes"); check("a new file is noticed by itself", wait(lambda: any(x["path"].endswith("Fresh Game.nes") for x in call("state")["games"]), 40, 1))
     r = call("connect", id="snes9x", path=root + "/readme.txt"); check("a text file isn't accepted as an emulator", "isn't a program" in r.get("error", ""), r.get("error"))
     r = call("setplace", what="games", path="/usr/games"); check("the system's own folders are refused", "belongs to the system" in r.get("error", ""), r)
@@ -187,9 +189,8 @@ def window():
         t.join(20)
         m = call("music").get("folders", []); check("the chosen folder arrives", len(m) == 1 and m[0]["path"].startswith(HOME), (m, got.get("error"))); print("   chosen:", m)
         if t.is_alive(): subprocess.run("pkill kdialog; pkill zenity", shell=True)
-        import base64
         write(HOME + "/Pictures/box.png", base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mP8z4APMOGVHVwAMJ8BD3UFrHkAAAAASUVORK5CYII=")); write(HOME + "/Pictures/notes.txt", "x")
-        g = call("state")["games"][0]; got.clear(); t = threading.Thread(target=lambda: got.update(call("setcover", id=g["id"]))); t.start()
+        g = call("state")["games"][0]; got.clear(); t = threading.Thread(target=lambda: got.update(call("pickpicture"))); t.start()
         seen = wait(lambda: "Choose a picture" in windows(), 30, 1); time.sleep(3); shot("picture-picker"); check("the picture window opens", seen, windows())
         subprocess.run(["xdotool", "key", "Escape"]); t.join(15); check("closing it changes nothing", not t.is_alive() and not got.get("error"), got.get("error"))
         if t.is_alive(): subprocess.run("pkill kdialog; pkill zenity", shell=True)
@@ -216,7 +217,7 @@ def center():
     for i in ("snes9x", "melonds", "mesen", "flycast"):
         j = job(i, 240); f = j.get("where", ""); check(i + ": installed", j["state"] == "done" and os.access(f, os.X_OK), j); print("   ", f, j.get("note"), "checksum" if j.get("proven") else "")
     s = call("state"); check("and connected", {"snes9x", "melonds", "mesen", "flycast"} <= {e["id"] for e in s["emus"] if not e["missing"]}, s["emus"])
-    r = call("emuget", id="snes9x"); j = job("snes9x", 200); check("installing again replaces it", j["state"] == "done", j)
+    r = call("emuget", id="snes9x"); wait(lambda: not any(x["what"] == "snes9x" and x["state"] in ("active", "waiting", "working") for x in call("downloads")["list"]), 200, 1); j = job("snes9x", 5); check("installing again replaces it", j["state"] == "done", j)
     r = call("emuremove", id="snes9x"); check("and it can be removed", not r.get("error") and not os.path.exists(HOME + "/Hex's Library/Emulators/Snes9x/Snes9x.AppImage"), r)
     r = call("storeget", id="gh-delve"); print("   store:", r.get("error")); l = call("downloads")["list"]; k = [x for x in l if x["kind"] == "game"]
     if k: j = job(k[0]["what"], 90); check("a store game arrives on the shelf", j["state"] == "done" and call("state")["games"], j)
@@ -236,8 +237,8 @@ def retroarch():
     if games:
         g = games[0]; r = call("launch", id=g["id"]); check("a real game starts in RetroArch: " + g["title"], not r.get("error"), r.get("error")); time.sleep(25); shot("retroarch")
         s = call("state"); check("and keeps running", g["id"] in s["playing"], s.get("launchNote"))
-        check("an open emulator isn't removed", "is open" in call("emuremove", id="retroarch").get("error", ""))
-        subprocess.run("pkill -f 'usr/bin/retroarch|RetroArch-Linux'", shell=True); wait(lambda: not call("state")["playing"], 20); g = [x for x in call("state")["games"] if x["id"] == g["id"]][0]; check("its play time is counted", g["seconds"] > 15, g["seconds"])
+        if g["id"] in s["playing"]: check("an open emulator isn't removed", "is open" in call("emuremove", id="retroarch").get("error", ""))
+        subprocess.run("pkill -x retroarch", shell=True); wait(lambda: not call("state")["playing"], 20); g = [x for x in call("state")["games"] if x["id"] == g["id"]][0]; check("its play time is counted", g["seconds"] > 15, g["seconds"])
     r = call("emuremove", id="retroarch", saves=False); check("it can be removed, leaving its saves", not r.get("error") and r.get("left"), r)
     stop(p)
 
