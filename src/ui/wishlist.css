@@ -1,0 +1,21 @@
+/* The wishlist. */
+.grid.wishes{--w:206px;gap:32px 0}
+.wish .cap{display:grid;gap:3px;align-content:start}.wish .cap b{font-size:17px}
+.wish .bit{color:var(--soft);font-size:14px;line-height:1.45;margin-top:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+/* bars like a signal meter: how many are lit says the priority without relying on color */
+.prio{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600;color:var(--soft);width:fit-content;border-radius:calc(var(--rad)*.6);padding:3px 9px 3px 8px;background:var(--panel2);line-height:1.4}
+.prio svg{width:14px;fill:currentColor}.prio path{opacity:.28}.prio path:first-child,.prio.p2 path:nth-child(2),.prio.p3 path{opacity:1}
+.prio.p2{color:var(--ink)}.prio.p3{background:var(--accent);color:var(--on)}
+.arrived{border-left:4px solid var(--good)}
+.arrived ul{list-style:none;margin:0;padding:0}.arrived li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.arrived li p{color:var(--soft);font-size:15px}
+.mini{display:grid;place-items:center;height:64px}.mini .case{max-height:64px;max-width:64px;width:auto;height:100%}.mini .case.box{height:auto}.mini .face,.mini .strip{padding:3px}.mini .name{font-size:7px;padding:1px}
+.chip[aria-pressed=true]{background:var(--accent);color:var(--on)}
+#wishq{flex:1 1 200px;max-width:320px}
+.game .seg.pri{grid-template-columns:1fr 1fr 1fr}
+.picks{display:grid;max-height:252px;overflow:auto;border:1px solid var(--line);border-radius:var(--rad);margin-top:-8px}
+.picks button{text-align:left;padding:8px 12px;display:grid;line-height:1.35}.picks button+button{border-top:1px solid var(--line)}.picks button:hover,.picks button:focus-visible{background:var(--panel2);outline-offset:-3px}.picks .soft{font-size:14px}
+.pri3{display:flex;gap:8px 18px;flex-wrap:wrap;align-items:center;padding:0}.pri3 legend{font-weight:600;padding:0 0 5px}.pri3 label{display:flex;gap:8px;align-items:center;min-height:36px;cursor:pointer}.pri3 .prio{background:none;color:inherit;padding:0;font-size:16px;font-weight:400}.pri3 input{width:19px;height:19px;margin:0;accent-color:var(--accent)}
+.slips{list-style:none;margin:0;padding:0;display:grid;gap:10px}.slips li{background:var(--paper);color:#1d160a;border-radius:var(--rad);padding:12px 16px}.slips p{font:16px/1.6 var(--hand);white-space:pre-line;overflow-wrap:anywhere}.slips small{font-size:14px;color:#5c4d17}.slips .link{color:#4a3a00}.slips .link:hover{color:#000}
+.noted{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:12px;align-items:start}
+#note a{text-decoration:underline}
+@media(max-width:620px){.noted{grid-template-columns:minmax(0,1fr)}.arrived li{grid-template-columns:64px minmax(0,1fr)}.arrived li .set{grid-column:1/-1}}

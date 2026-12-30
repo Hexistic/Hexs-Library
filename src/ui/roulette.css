@@ -1,0 +1,36 @@
+/* The roulette page. Colors come from the chosen theme, like everywhere else. */
+.table{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(330px,1fr);gap:clamp(24px,3.4vw,52px);align-items:start}
+.stage{position:sticky;top:84px;width:100%;max-width:min(680px,calc(100dvh - 120px));aspect-ratio:1;justify-self:center;margin-top:14px;container-type:inline-size}
+#wheelbox{position:absolute;inset:0;border-radius:50%;overflow:hidden;box-shadow:0 22px 50px -14px #000b,0 0 0 1px var(--line)}
+.stage.bare #wheelbox{background:var(--panel);box-shadow:inset 0 0 0 4cqw var(--panel2)}
+.wheel{position:absolute;inset:0;will-change:transform}
+.wheel svg:not(.kit){position:absolute;inset:0;width:100%;height:100%;display:block}
+.wheel .rim{fill:color-mix(in srgb,var(--accent) 62%,#000);stroke:var(--accent);stroke-width:6}
+.wheel .peg{fill:#fff8e2;stroke:#0006;stroke-width:2}
+.wheel path{stroke:var(--page);stroke-width:3;transition:opacity .35s}
+.wheel path.t0{fill:var(--accent)}.wheel path.t1{fill:var(--panel2)}.wheel path.t2{fill:color-mix(in srgb,var(--accent) 34%,var(--panel))}
+.slot{position:absolute;inset:0;transform:rotate(var(--a));pointer-events:none;color:var(--ink);transition:opacity .35s}.slot.t0{color:var(--on)}
+.slot .art{position:absolute;left:50%;top:6%;width:var(--w);height:16.500%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center}
+.slot .case{max-height:100%;max-width:100%;border-radius:3px;box-shadow:0 2px 8px #0007;height:auto}.slot .case.box{height:100%;width:100%;display:flex;align-items:center;justify-content:center;box-shadow:none;overflow:visible}.slot .case.box img{max-height:100%;max-width:100%;border-radius:2px;box-shadow:0 2px 8px #0007}
+.slot .kit path{fill:none;stroke:inherit;stroke-width:inherit;transition:none}
+.slot .tag{position:absolute;left:50%;top:50%;width:24.500%;height:13%;margin-top:-6.500%;transform-origin:0 50%;transform:rotate(-90deg) translateX(75%);display:flex;align-items:center;justify-content:flex-end;text-align:right}
+.slot .tag span{font:600 calc(2.8cqw*var(--f) + .7cqw)/1.15 var(--text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.wheel.over path:not(.win),.wheel.over .slot:not(.win){opacity:.38}
+.flap{position:absolute;left:50%;top:-3.200%;width:8.400%;margin-left:-4.200%;z-index:2;transform-origin:50% 28%;filter:drop-shadow(0 4px 5px #0009)}
+.flap path{fill:var(--ink);stroke:var(--page);stroke-width:3}.flap circle{fill:var(--accent)}
+.hub{position:absolute;inset:35.500%;border-radius:50%;background:var(--accent);color:var(--on);font:400 7.4cqw/1 var(--disp);box-shadow:0 0 0 1.5cqw var(--page),0 0 0 2cqw var(--accent),0 10px 26px 6px #0009;transition:background .12s,transform .12s;z-index:2}
+.hub:hover:not(:disabled){background:var(--accent2);transform:scale(1.03)}.hub:active:not(:disabled){transform:scale(.97)}
+.hub:disabled{cursor:default;color:color-mix(in srgb,var(--on) 60%,var(--accent))}.hub:focus-visible{outline-offset:12px;border-radius:50%}
+.result{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:center;min-height:250px}
+.result.idle{grid-template-columns:auto minmax(0,1fr)}.result.idle>:only-child{grid-column:1/-1}
+.result .say{display:grid;gap:10px;justify-items:start}.result h2{font:400 28px/1.12 var(--disp);overflow-wrap:anywhere}
+.result .case{width:150px;max-height:210px;max-width:min(calc(210px*var(--r)),190px)}.result .case.box{width:auto;max-width:190px}
+.result .cat{width:118px}.result .btn .num{font-weight:400}
+.result.pop>.case{animation:won .5s cubic-bezier(.2,1.5,.4,1)}@keyframes won{from{transform:scale(.55) rotate(-7deg);opacity:0}}
+fieldset{border:0;margin:0;min-width:0}fieldset:disabled{opacity:.6}legend.none{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.table .filters>*{flex:1 1 150px}.table fieldset .head{align-items:baseline}
+.ticks2{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:0 16px}
+.chip i{width:10px;height:10px;border-radius:2px;background:var(--c);box-shadow:0 0 0 1px #ffffff2e}
+.chip[aria-pressed=true]{background:var(--accent);color:var(--on)}
+@media(max-width:1080px){.table{grid-template-columns:minmax(0,1fr)}.stage{position:relative;top:0}}
+@media(max-width:620px){.result{grid-template-columns:minmax(0,1fr)}.result .cat{display:none}}

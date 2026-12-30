@@ -1,0 +1,29 @@
+/* Emulator Center, Game Store and Downloads. Colors come from the chosen theme, like everywhere else. */
+.filters input[type=search]{min-height:40px;flex:1 1 200px;max-width:320px;font-size:15px}
+.standing{font-weight:600;color:var(--soft)}.standing.good{color:var(--good)}.standing.new{color:var(--mark)}.standing.bad{color:var(--bad)}
+.emu a.pic{color:inherit}.emu h2 a:hover{text-decoration:underline;text-underline-offset:4px}.emu .txt>.set:last-child{margin-top:auto;padding-top:8px;gap:8px}
+.emu .strip{min-width:0}
+.emutop{align-items:center}.emutop>.big{display:grid;place-items:end center;width:270px;background:var(--panel2);border-radius:var(--rad);border-bottom:4px solid var(--accent);padding:26px 20px 0}.emutop>.big svg{width:100%;display:block}
+.emutop .say p{max-width:62ch}
+.cons{width:100%}.cons td{vertical-align:middle}.cons select{min-width:min(210px,100%)}.cons .also .link{margin-right:14px}.cons td.num{text-align:right}
+.links.copies li{align-items:flex-start;flex-wrap:wrap;padding:12px 0}.links.copies li:first-child{border:0;padding-top:0}.links.copies li>:first-child{flex:1 1 260px;overflow-wrap:anywhere}.links.copies small.warn{color:var(--bad)}.links.copies .set{gap:2px 14px}
+.jobs{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.job{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,1.6fr) auto;gap:10px 24px;align-items:center;background:var(--panel);border-radius:var(--rad);padding:16px 20px}
+.job b,.job .soft{overflow-wrap:anywhere}.job .what .soft{display:block;font-size:14px}.job .how{min-width:0}.job .how p{font-size:15px;line-height:1.4}.job .how .soft{font-size:14px}.job .set{justify-content:flex-end}
+.job.bad{box-shadow:inset 4px 0 0 var(--bad)}
+.job .meter,.strip .meter{background:color-mix(in srgb,var(--ink) 16%,var(--panel))}.job .meter i,.strip .meter i{transition:width .5s linear}
+.strip{width:100%;max-width:520px}
+.busybar i{animation:work 1.100s infinite alternate ease-in-out}@keyframes work{from{opacity:1}to{opacity:.45}}
+#dl{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;padding:0 14px;min-height:40px;border-radius:var(--rad);white-space:nowrap;background:linear-gradient(90deg,color-mix(in srgb,var(--mark) 34%,var(--panel2)) var(--v,0%),var(--panel2) var(--v,0%))}#dl[hidden]{display:none}#dl:hover{box-shadow:inset 0 0 0 1px var(--mark)}
+#dl svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round;stroke-linejoin:round;flex:none}#dl.bad{color:var(--bad)}
+#nav a .num{margin-left:auto;font-size:14px}
+.cap .tag{color:var(--good)}.cap .tag.info{color:var(--soft)}
+dialog dl{align-items:baseline}
+@media(max-width:760px){.job{grid-template-columns:minmax(0,1fr);gap:10px}.job .set{justify-content:flex-start}.emutop>.big{width:min(240px,60vw)}#dl span{display:none}#dl{padding:0 11px}.filters input[type=search]{max-width:none;flex-basis:100%}}
+@media(max-width:620px){.cons td{padding-right:8px}.cons select{min-width:0;max-width:44vw}}
+.game.solo{grid-template-columns:minmax(0,1fr)}.game.solo>div:first-child:not(:has(section)){display:none}
+.filters.store input[type=search]{flex:1 1 270px;max-width:360px}.filters.store select{max-width:200px}
+.cap .from{font-size:13px;overflow-wrap:anywhere}.cap .tag.page{color:var(--soft)}.count .link{white-space:normal;text-align:left}.count .busybar i{font-style:normal}
+.srcs{display:grid;gap:16px}.src{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px 32px;align-items:start}.src .say{display:grid;gap:8px}.src .say p{max-width:62ch}.src dl{margin:0;align-items:baseline}.src dd{overflow-wrap:anywhere}.src>.set{grid-column:1/-1;gap:10px 20px;align-items:center}.src.off .say p:not(.standing),.src.off dl{color:var(--soft)}
+@media(max-width:760px){.src{grid-template-columns:minmax(0,1fr)}.filters.store input[type=search]{max-width:none;flex-basis:100%}.filters.store select{flex:1 1 140px;max-width:none;min-width:0}.filters.store .end{margin-left:0;flex:1 1 140px}}
+@media(max-width:430px){#top{gap:8px}#dl{padding:0 8px}#me{flex:none}}

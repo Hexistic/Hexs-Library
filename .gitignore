@@ -1,0 +1,6 @@
+# Personal library, pictures and caches
+/data/
+
+# Built program and release zips
+*.exe
+*.zip

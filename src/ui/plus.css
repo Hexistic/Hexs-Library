@@ -1,0 +1,35 @@
+/* Goals, the Health Checker, For You and the profile's showcase */
+.aims{list-style:none;margin:0;padding:0;display:grid}
+.aim{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:start;padding:13px 0;border-top:1px solid var(--line)}.aim:first-child{border-top:0;padding-top:2px}
+.aim>div{padding-top:3px;overflow-wrap:anywhere}.aim b{font-weight:600}.aim p{font-size:14px;margin-top:2px}.aim .set{gap:4px 12px;padding-top:3px}.aim .link{font-size:15px}
+.aim .where{display:inline-block;margin-left:4px;font-size:15px}.aim .where:hover{text-decoration:underline}
+.aim .tick{width:30px;height:30px;border-radius:var(--rad);border:2px solid var(--soft);background:none;display:grid;place-items:center;padding:0;color:transparent}
+.aim .tick svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6}.aim .tick:hover{border-color:var(--mark);color:var(--mark)}.aim.got .tick{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.aim .far{max-width:520px}.steps{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.steps button{width:30px;height:30px;border-radius:var(--rad);background:var(--panel2);font-size:18px;line-height:1;padding:0}.steps button:hover:not(:disabled){background:var(--line)}.steps button:disabled{opacity:.45}
+.trio{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:12px}.trio input{width:100%;min-width:0}
+.aimgame{display:grid;grid-template-columns:110px minmax(0,1fr);gap:22px;align-items:start}.aimgame .pic{display:grid;justify-items:center}.aimgame .case{max-width:110px;max-height:150px;width:auto}.aimgame .case.plain{width:100%}.aimgame h2 a:hover{text-decoration:underline}
+@media(min-width:861px){.filters.six>select{width:112px;padding:0 4px}.filters.six .end select{width:152px}}
+
+.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:14px}
+.check-card{display:grid;gap:8px;align-content:start;grid-template-rows:auto auto auto}.check-card .btn{justify-self:start;align-self:end;margin-top:4px}.check-card p{font-size:15px;line-height:1.45}.check-card .small{font-size:14px}
+.lvl{font-size:14px;font-weight:600;border-radius:4px;padding:3px 10px;white-space:nowrap;background:var(--panel2);color:var(--ink)}.lvl.l3{box-shadow:inset 4px 0 0 var(--bad)}.lvl.l2{box-shadow:inset 4px 0 0 var(--mark)}.lvl.l1{box-shadow:inset 4px 0 0 var(--soft)}
+.issues{list-style:none;margin:0;padding:0}.issue{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;padding:16px 0;border-top:1px solid var(--line)}.issue>div{display:grid;gap:6px;overflow-wrap:anywhere}.issue b a:hover{text-decoration:underline}.issue p{max-width:80ch}
+.issue .set{margin-top:4px;align-items:center;gap:8px 14px}.path{font:14px/1.45 var(--num);color:var(--soft);overflow-wrap:anywhere}.what{overflow:hidden;text-overflow:ellipsis}
+.twins{list-style:none;margin:2px 0;padding:0;display:grid;gap:8px}.twins li{display:flex;gap:6px 18px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--panel2);border-radius:var(--rad);padding:9px 14px}.twins span{flex:1 1 260px;font-size:15px;overflow-wrap:anywhere}.twins small{display:block;color:var(--soft);font-size:14px}
+.link.quiet{color:var(--soft)}
+
+.recs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(370px,100%),1fr));gap:16px}
+.rec{display:grid;grid-template-columns:112px minmax(0,1fr);gap:12px 18px;padding:18px;align-content:space-between}
+.rec .pic{display:grid;justify-items:center;align-content:start}.rec .case{max-width:112px;max-height:156px;width:auto}.rec .case.plain{width:100%}
+.rec .what{display:grid;gap:5px;align-content:start}.rec h3{font-size:19px;line-height:1.25;overflow-wrap:anywhere}.rec h3 a:hover{text-decoration:underline}.rec .what p{font-size:15px;line-height:1.45}
+.rec .why{color:var(--mark)}.rec .blurb:empty{display:none}.rec .blurb{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.rec .standing{font-size:14px}
+.rec .set{grid-column:1/-1;gap:8px;align-items:center}.rec .btn{padding:0 12px;min-height:38px;font-size:15px}.rec .link{font-size:15px;margin-left:4px}
+
+.show{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);align-items:stretch}.show>div{min-width:0;display:grid}.show>.wide{grid-column:1/-1}.show>div>section{align-content:start;min-width:0}
+.tight{list-style:none;margin:0;padding:8px 20px}.tight li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:9px 0}.tight li+li{border-top:1px solid var(--line)}.tight a:hover{text-decoration:underline}.tight .soft{display:block;font-size:14px}.tight b{overflow-wrap:anywhere}
+.path{margin:0}ol.path{list-style:none;padding:0;font:inherit;color:inherit;display:grid}.path li{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 20px;padding:10px 0;border-top:1px solid var(--line)}.path li:first-child{border-top:0}.path time{font-size:15px}.path span{display:block;font-size:15px}.path a:hover{text-decoration:underline}
+.parts{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}.parts li{background:var(--panel2);border-radius:var(--rad);padding:4px 8px 4px 12px;cursor:grab}.parts li.off .check{color:var(--soft)}.parts li.held{opacity:.5}.parts li.over{box-shadow:0 0 0 2px var(--mark)}
+.parts .part{display:flex;align-items:center;gap:4px}.parts .part .check{flex:1;margin:0;min-width:0}.parts .part .link{font-size:14px;padding:6px 4px}.parts .arrow{width:30px;height:34px;display:grid;place-items:center;border-radius:var(--rad);background:none;padding:0}.parts .arrow svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}.parts .arrow:hover:not(:disabled){background:var(--line)}.parts .arrow:disabled{opacity:.3}
+.parts .opts{display:grid;gap:10px;padding:6px 4px 12px;cursor:default;justify-items:start}.parts .opts>label:not(.check){display:flex;gap:12px;align-items:center;width:100%}.parts .btn{background:var(--line)}.parts .opts select{min-height:38px}.parts .opts .slide input{flex:1;min-width:0}
+@media(max-width:1000px){.show{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){.aim{grid-template-columns:auto minmax(0,1fr)}.aim .set{grid-column:2}.aimgame{grid-template-columns:minmax(0,1fr)}.aimgame .pic{display:none}.trio{grid-template-columns:1fr 1fr}.trio label:last-child{grid-column:1/-1}.path li{grid-template-columns:minmax(0,1fr)}.issue{grid-template-columns:minmax(0,1fr)}.issue>.thumb{display:none}.rec{grid-template-columns:84px minmax(0,1fr);padding:14px}}
