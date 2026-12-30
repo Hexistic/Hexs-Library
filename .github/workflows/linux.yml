@@ -64,17 +64,18 @@ jobs:
     steps:
       - run: |
           cat /etc/fedora-release
-          dnf -yq install git-core python3 curl procps-ng kwin-wayland kdialog dolphin kde-cli-tools plasma-integration breeze-icon-theme xdg-utils ${{ matrix.browser }} dbus-daemon xorg-x11-server-Xvfb xorg-x11-server-Xwayland xdotool ImageMagick desktop-file-utils fuse3 mesa-dri-drivers mesa-libEGL mesa-libgbm qt6-qtwayland google-noto-sans-fonts google-noto-sans-cjk-fonts
-          echo "--- what a Fedora KDE desktop comes with"
-          dnf group info kde-desktop | grep -Ei ' (kdialog|zenity|dolphin|kde-cli-tools|xdg-utils|fuse|firefox)|: *(kdialog|zenity|dolphin|kde-cli-tools)' || true
+          # the whole desktop, as people get it, and then what the tests need
+          dnf -yq install @kde-desktop-environment >/dev/null || dnf -yq install @kde-desktop >/dev/null
+          for p in kdialog zenity dolphin spectacle fuse-libs fuse3 xdg-utils firefox pipewire-jack-audio-connection-kit-libs clamav; do rpm -q $p >/dev/null && echo "comes with $p" || echo "does not come with $p"; done
+          dnf -yq install git-core python3 procps-ng sudo libcap ${{ matrix.browser }} spectacle dbus-daemon xorg-x11-server-Xvfb xdotool ImageMagick desktop-file-utils >/dev/null
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: appimage
       - run: |
           chmod +x Hexs-Library-x86_64.AppImage
-          useradd -m tester && chown -R tester . && mkdir -p /run/user/1000 && chown tester /run/user/1000 && chmod 700 /run/user/1000 && chmod 666 /dev/fuse
-          runuser -u tester -- env XDG_RUNTIME_DIR=/run/user/1000 sh linux/kde.sh ${{ matrix.browser }}
+          useradd -m tester && echo 'tester ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/tester && chown -R tester . && mkdir -p /run/user/1000 && chown tester /run/user/1000 && chmod 700 /run/user/1000 && chmod 666 /dev/fuse
+          runuser -u tester -- env XDG_RUNTIME_DIR=/run/user/1000 sh linux/kde.sh ${{ matrix.browser }} ${{ matrix.browser == 'chromium' && 'window retroarch' || 'window' }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:

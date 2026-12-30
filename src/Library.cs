@@ -319,10 +319,11 @@ namespace HexsLibrary
                     int code = 0;
                     if (l.with != null) lock (App.Gate) { var g = App.Data.games.FirstOrDefault(x => x.id == l.game); if (g != null && (l.seconds >= 60 || l.seconds < 3)) g.ran[l.with] = l.seconds >= 60 ? "ok" : "closed"; }
                     if (ours) try { code = p.ExitCode; } catch (InvalidOperationException) { }
+                    string why = ours && l.seconds < Least && code != 0 ? Os.Why(p.StartInfo.FileName, code) : null;
                     if (ours && l.seconds < Least && (code != 0 || l.seconds < 3))
                         lock (App.Gate)
                         {
-                            Note = l.emu + " closed as soon as it opened " + l.title + (code == 0 ? "" : " (error " + code + ")") + ". Try opening the game in " + l.emu + " itself to see what it says. A missing BIOS or a damaged file are the usual reasons.";
+                            Note = why != null ? l.emu + " couldn't start " + l.title + ". " + why : l.emu + " closed as soon as it opened " + l.title + (code == 0 ? "" : " (error " + code + ")") + ". Try opening the game in " + l.emu + " itself to see what it says. A missing BIOS or a damaged file are the usual reasons.";
                             NoteGame = l.game; NoteAt = DateTime.UtcNow.Ticks / 10000;
                         }
                     else lock (App.Gate) if (NoteGame == l.game) NoteGame = "";

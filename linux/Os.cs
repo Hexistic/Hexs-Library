@@ -128,7 +128,8 @@ namespace HexsLibrary
         }
 
         /// Starts an emulator. AppImages of the older kind need FUSE 2, which Fedora and others no longer come with, so where it is missing they are asked to unpack themselves instead.
-        public static Process Launch(string exe, string args)
+        public static Process Launch(string exe, string args) { return Process.Start(Prepared(exe, args)); }
+        static ProcessStartInfo Prepared(string exe, string args)
         {
             var i = new ProcessStartInfo(exe, args) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) };
             if (Packed(exe) && !CanMount(exe))
@@ -137,7 +138,31 @@ namespace HexsLibrary
                 i.EnvironmentVariables["APPIMAGE"] = exe; // so that it is known to be open
                 if (Directory.Exists(exe + ".home")) { i.EnvironmentVariables["HOME"] = exe + ".home"; i.EnvironmentVariables.Remove("XDG_CONFIG_HOME"); i.EnvironmentVariables.Remove("XDG_DATA_HOME"); } // its own folder, which it would have used by itself
             }
-            return Process.Start(i);
+            return i;
+        }
+        /// Error 127 means that the program never began, mostly because it needs a part of the system that isn't installed. Asked for its version, it names the part.
+        public static string Why(string exe, int code)
+        {
+            if (code != 127) return null;
+            try
+            {
+                var i = Prepared(exe, "--version"); i.RedirectStandardError = i.RedirectStandardOutput = true;
+                using (var p = new Process { StartInfo = i })
+                {
+                    var text = new StringBuilder();
+                    p.ErrorDataReceived += (o, e) => { if (e.Data != null) lock (text) text.Append(e.Data).Append('\n'); };
+                    p.OutputDataReceived += (o, e) => { };
+                    p.Start(); p.BeginErrorReadLine(); p.BeginOutputReadLine();
+                    if (!p.WaitForExit(60000)) { try { p.Kill(); } catch (InvalidOperationException) { } return null; }
+                    p.WaitForExit();
+                    Match m; lock (text) m = Regex.Match(text.ToString(), @"loading shared libraries: ([\w.+-]+):");
+                    if (!m.Success) return null;
+                    string part = m.Groups[1].Value;
+                    return "It needs " + part + ", which isn't installed on this system. " + (Which("dnf") != null ? "To add it, run this in a terminal: sudo dnf install \"" + part + "()(64bit)\"" : "Add it with your system's package manager, or get the emulator from Flathub, which brings everything along.");
+                }
+            }
+            catch (System.ComponentModel.Win32Exception) { return null; }
+            catch (IOException) { return null; }
         }
         static bool Packed(string exe) { try { return Downloads.Kind(Downloads.Head(exe, 64)) == "appimage"; } catch (IOException) { return false; } catch (UnauthorizedAccessException) { return false; } }
         static bool CanMount(string exe)

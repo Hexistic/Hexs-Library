@@ -100,7 +100,10 @@ FAKE = '#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done > "$HOME/said-$(b
 
 def shot(name):
     f = SHOTS + "/" + name + ".jpg"
-    subprocess.run(["import", "-window", "root", "-quality", "45", f], check=False)
+    if KDE:
+        subprocess.run(["spectacle", "-b", "-n", "-f", "-o", "/tmp/shot.png"], timeout=30, capture_output=True, check=False)
+        if os.path.exists("/tmp/shot.png"): subprocess.run(["magick", "/tmp/shot.png", "-quality", "45", f], check=False); os.remove("/tmp/shot.png")
+    else: subprocess.run(["import", "-window", "root", "-quality", "45", f], check=False)
     if os.path.exists(f): print("SHOT %s %s" % (name, base64.b64encode(open(f, "rb").read()).decode()), flush=True)  # so that it can be looked at in the log
 
 
@@ -183,22 +186,30 @@ def window():
     call("addfolder", path=root); quiet(120); time.sleep(4); shot("shelf-" + browser)
     if browser != "firefox":
         import threading
-        got = {}; t = threading.Thread(target=lambda: got.update(call("musicfolder"))); t.start()
-        seen = wait(lambda: "Choose a folder" in windows(), 30, 1); time.sleep(2); shot("picker"); check("the system's folder window opens", seen, windows())
-        w = subprocess.run("xdotool search --onlyvisible --name 'Choose a folder' | tail -1", shell=True, capture_output=True, text=True).stdout.strip()
-        if w or KDE and seen:
-            os.makedirs(HOME + "/Tunes", exist_ok=True)
-            if w: subprocess.run(["xdotool", "windowfocus", "--sync", w], timeout=20, check=False)
-            if KDE: subprocess.run(["xdotool", "key", "ctrl+a"]); subprocess.run(["xdotool", "type", "--delay", "40", HOME + "/Tunes"])
-            time.sleep(1); shot("picker-typed"); subprocess.run(["xdotool", "key", "Return"])
-        t.join(20)
-        m = call("music").get("folders", []); check("the chosen folder arrives", len(m) == 1 and m[0]["path"].startswith(HOME), (m, got.get("error"))); print("   chosen:", m)
-        if t.is_alive(): subprocess.run("pkill kdialog; pkill zenity", shell=True)
+        got = {}
+        def ask(name):
+            got.clear(); t = threading.Thread(target=lambda: got.update(call(name))); t.start(); return t
+        def close(t):
+            subprocess.run("pkill -x kdialog; pkill -x zenity", shell=True); t.join(15)
+        if KDE:  # once where KWin draws it, to see that it shows; then on the other screen, where keys can be pressed
+            t = ask("musicfolder"); seen = wait(lambda: "Choose a folder" in windows(), 30, 1); time.sleep(3); shot("picker-wayland"); check("KDE's folder window opens on Wayland", seen, windows()); close(t)
+            write("/tmp/typing", "x")
+        os.makedirs(HOME + "/Tunes", exist_ok=True); t = ask("musicfolder")
+        find = lambda: subprocess.run("xdotool search --onlyvisible --name 'Choose a folder' | tail -1", shell=True, capture_output=True, text=True).stdout.strip()
+        w = wait(find, 30, 1); time.sleep(3); check("the system's folder window opens", w)
+        if w:
+            subprocess.run(["xdotool", "windowfocus", "--sync", w], timeout=20, check=False)
+            if KDE: subprocess.run(["xdotool", "key", "ctrl+a"])
+            subprocess.run(["xdotool", "type", "--delay", "60", HOME + "/Tunes"]); time.sleep(1)
+            for _ in range(3):
+                if t.is_alive(): subprocess.run(["xdotool", "key", "Return"]); t.join(4)
+        if t.is_alive(): subprocess.run(["import", "-window", "root", SHOTS + "/typing.png"]); close(t)
+        m = call("music").get("folders", []); check("the chosen folder arrives", len(m) == 1 and m[0]["path"].rstrip("/") == HOME + "/Tunes", (m, dict(got).get("error")))
+        if KDE: os.remove("/tmp/typing")
         write(HOME + "/Pictures/box.png", base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mP8z4APMOGVHVwAMJ8BD3UFrHkAAAAASUVORK5CYII=")); write(HOME + "/Pictures/notes.txt", "x")
-        g = call("state")["games"][0]; got.clear(); t = threading.Thread(target=lambda: got.update(call("pickpicture"))); t.start()
+        t = ask("pickpicture")
         seen = wait(lambda: "Choose a picture" in windows(), 30, 1); time.sleep(3); shot("picture-picker"); check("the picture window opens", seen, windows())
-        subprocess.run(["xdotool", "key", "Escape"]); t.join(15); check("closing it changes nothing", not t.is_alive() and not got.get("error"), got.get("error"))
-        if t.is_alive(): subprocess.run("pkill kdialog; pkill zenity", shell=True)
+        close(t); check("closing it changes nothing", not t.is_alive() and not got.get("error"), got.get("error"))
         g = call("state")["games"][0]; r = call("reveal", id=g["id"]); time.sleep(6); shot("reveal"); check("a file can be shown in the file manager", not r.get("error"), r)
     log = DATA + "/errors.log"; check("nothing went wrong unseen", not os.path.exists(log), open(log).read()[:1500] if os.path.exists(log) else "")
     stop(p)
@@ -240,12 +251,17 @@ def retroarch():
     wait(lambda: not any(x["state"] in ("active", "waiting", "working") for x in call("downloads")["list"]), 120, 1); quiet(60)
     games = call("state")["games"]; check("store games arrive", len(games) > 0, (ids, [(x["what"], x["state"], x["error"]) for x in call("downloads")["list"]]))
     if games:
-        g = games[0]; r = call("launch", id=g["id"]); check("a real game starts in RetroArch: " + g["title"], not r.get("error"), r.get("error")); time.sleep(25); shot("retroarch")
-        s = call("state"); check("and keeps running", g["id"] in s["playing"], s.get("launchNote"))
-        if g["id"] not in s["playing"]:
-            exe = [e["path"] for e in s["emus"] if e["id"] == "retroarch"][0]
-            for more in ({}, {"APPIMAGE_EXTRACT_AND_RUN": "1"}):
-                x = subprocess.run(["timeout", "25", exe, "--version"], env={**ENV, **more}, capture_output=True, text=True); print("   RetroArch says", more, x.returncode, (x.stdout + x.stderr)[-1500:])
+        g = games[0]
+        for turn in range(6):
+            r = call("launch", id=g["id"]); check("a real game starts in RetroArch: " + g["title"], not r.get("error"), r.get("error")); time.sleep(25); s = call("state")
+            need = re.search(r"It needs (\S+), which isn't installed", s.get("launchNote") or "")
+            if g["id"] in s["playing"] or not need: break
+            print("   the library says:", s["launchNote"])
+            if shutil.which("dnf"): how = ["sudo", "dnf", "-yq", "install", re.search(r'install "(.+)"', s["launchNote"]).group(1)]
+            else: how = ["sudo", "apt-get", "install", "-yq", {"libjack.so.0": "libjack-jackd2-0"}.get(need.group(1), need.group(1).split(".so")[0])]
+            x = subprocess.run(how, capture_output=True, text=True); check("what it asks for can be installed: " + " ".join(how[1:]), x.returncode == 0, x.stdout + x.stderr)
+            if x.returncode: break
+        shot("retroarch"); check("and keeps running", g["id"] in s["playing"], s.get("launchNote"))
         if g["id"] in s["playing"]: check("an open emulator isn't removed", "is open" in call("emuremove", id="retroarch").get("error", ""))
         subprocess.run("pkill -x retroarch", shell=True); wait(lambda: not call("state")["playing"], 20); g = [x for x in call("state")["games"] if x["id"] == g["id"]][0]; check("its play time is counted", g["seconds"] > 15, g["seconds"])
     r = call("emuremove", id="retroarch", saves=False); check("it can be removed, leaving its saves", not r.get("error") and r.get("left"), r)

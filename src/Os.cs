@@ -58,6 +58,8 @@ namespace HexsLibrary
         // ---------- the desktop ----------
 
         public static Process Launch(string exe, string args) { return Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) }); }
+        /// Why a program could not start, when the system can tell. Windows shows that by itself.
+        public static string Why(string exe, int code) { return null; }
         public static void Open(string what) { Process.Start(what); }
         public static void Show(string file) { Process.Start("explorer.exe", "/select,\"" + file + "\""); }
         public static void Recycle(string dir) { Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(dir, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin); }
