@@ -2,7 +2,7 @@
 
 One place for all your emulator games.
 
-Hex's Library is a Windows launcher that finds your games, adds covers and details, and starts each one in the right emulator. It can also get you the emulators, and free games to go with them. Your library is saved on your own PC, and your game files are only ever read, never changed.
+Hex's Library is a launcher for Windows, with a Linux version in beta, that finds your games, adds covers and details, and starts each one in the right emulator. It can also get you the emulators, and free games to go with them. Your library is saved on your own PC, and your game files are only ever read, never changed.
 
 ## Features
 
@@ -35,13 +35,31 @@ Hex's Library is a Windows launcher that finds your games, adds covers and detai
 
 ## Requirements
 
-- Windows 10 or 11
-- Microsoft Edge or Google Chrome
+- Windows 10 or 11, with Microsoft Edge or Google Chrome
+- or 64-bit Linux (beta), with any browser
 - An internet connection to get emulators and games (none are included, and no commercial games are offered)
+
+## Linux (beta)
+
+Download `Hexs-Library-x86_64.AppImage` from the [releases](https://github.com/Hexistic/Hexs-Library/releases), allow it to run, and open it. On KDE, right-click it, choose Properties, then Permissions, and tick the box that lets it run as a program. Or in a terminal:
+
+```
+chmod +x Hexs-Library-x86_64.AppImage
+./Hexs-Library-x86_64.AppImage
+```
+
+- It opens in a window of its own with Chrome, Chromium, Brave, Edge or Vivaldi, and as a page in your usual browser otherwise. Firefox works, as a page.
+- It finds emulators from your package manager, Flatpak and AppImages. The Emulator Center installs 13 of the 16; ares, Stella and ScummVM come from your app store or Flathub.
+- An emulator from Flathub may not be allowed to see your games folder. If a game doesn't open, give the emulator access to that folder with Flatseal, or in KDE's System Settings.
+- Your library is kept in `~/.local/share/hexs-library`. New emulators and games go in `~/Hex's Library`, which you can change.
+- Choosing files needs `kdialog` or `zenity`. Virus scanning needs ClamAV, and is skipped without it.
+- It is tested automatically on GitHub's machines, on Fedora with KDE's window manager, Ubuntu, Debian, Arch and openSUSE. It is a beta because it hasn't been used much on real desktops yet. If something is wrong, please [open an issue](https://github.com/Hexistic/Hexs-Library/issues) and say which Linux you use.
 
 ## Building
 
-Close the app, then run `build.cmd`. It uses the C# compiler that comes with Windows, so there's nothing else to install.
+On Windows, close the app, then run `build.cmd`. It uses the C# compiler that comes with Windows, so there's nothing else to install.
+
+On Linux, run `linux/build.sh`. It needs the .NET 10 SDK.
 
 See [README.txt](README.txt) for the full user guide.
 

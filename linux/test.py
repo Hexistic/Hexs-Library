@@ -108,9 +108,14 @@ KDE = "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "")
 
 
 def windows():
-    if KDE:  # Wayland doesn't tell which windows are open, so the programs are looked at instead, and the pictures by a person
-        r = subprocess.run("ps -eo args", shell=True, capture_output=True, text=True).stdout
-        return "\n".join(l for l in r.split("\n") if "kdialog" in l or "--app=http://localhost" in l and "Hex" not in l or "firefox" in l) .replace("--app=http://localhost", "Hex's Library --app=http://localhost")
+    if KDE:  # on Wayland only the window manager knows which windows are open, so it is asked, with a script of its own kind
+        at = os.path.getsize(os.environ["KWIN_LOG"]); s = write("/tmp/windows.js", "workspace.windowList().forEach(w => console.log('WIN ' + w.caption + ' [' + w.resourceClass + ']')); console.log('WIN done');")
+        gd = ["gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path"]
+        r = subprocess.run(gd + ["/Scripting", "--method", "org.kde.kwin.Scripting.loadScript", s, "hexwindows"], capture_output=True, text=True, timeout=20); n = re.search(r"\((-?\d+)", r.stdout)
+        if not n: return "KWin did not answer: " + r.stdout + r.stderr
+        r = subprocess.run(gd + ["/Scripting/Script" + n.group(1), "--method", "org.kde.kwin.Script.run"], capture_output=True, text=True, timeout=20); time.sleep(0.5)
+        subprocess.run(gd + ["/Scripting", "--method", "org.kde.kwin.Scripting.unloadScript", "hexwindows"], capture_output=True, timeout=20)
+        with open(os.environ["KWIN_LOG"], errors="replace") as f: f.seek(at); return "\n".join(l.split("WIN ", 1)[1].strip() for l in f if "WIN " in l) + r.stderr
     r = subprocess.run("for w in $(xdotool search --onlyvisible --name . 2>/dev/null); do xdotool getwindowname $w; done", shell=True, capture_output=True, text=True)
     return r.stdout
 
@@ -174,7 +179,7 @@ def window():
     root = shelf(); browser = os.environ.get("BROWSER_NAME", "")
     write(HOME + "/bin/none", "x"); p = start()
     check("it starts", up())
-    ok = wait(lambda: ("firefox" if KDE and browser == "firefox" else "Hex's Library") in windows(), 60, 1); time.sleep(6); check("a window opens in " + browser, ok, windows()); shot("window-" + browser)
+    ok = wait(lambda: "Hex's Library" in windows(), 60, 1); time.sleep(6); check("a window opens in " + browser, ok, windows()); shot("window-" + browser); print("   windows:", windows().replace("\n", ", "))
     call("addfolder", path=root); quiet(120); time.sleep(4); shot("shelf-" + browser)
     if browser != "firefox":
         import threading
@@ -237,6 +242,10 @@ def retroarch():
     if games:
         g = games[0]; r = call("launch", id=g["id"]); check("a real game starts in RetroArch: " + g["title"], not r.get("error"), r.get("error")); time.sleep(25); shot("retroarch")
         s = call("state"); check("and keeps running", g["id"] in s["playing"], s.get("launchNote"))
+        if g["id"] not in s["playing"]:
+            exe = [e["path"] for e in s["emus"] if e["id"] == "retroarch"][0]
+            for more in ({}, {"APPIMAGE_EXTRACT_AND_RUN": "1"}):
+                x = subprocess.run(["timeout", "25", exe, "--version"], env={**ENV, **more}, capture_output=True, text=True); print("   RetroArch says", more, x.returncode, (x.stdout + x.stderr)[-1500:])
         if g["id"] in s["playing"]: check("an open emulator isn't removed", "is open" in call("emuremove", id="retroarch").get("error", ""))
         subprocess.run("pkill -x retroarch", shell=True); wait(lambda: not call("state")["playing"], 20); g = [x for x in call("state")["games"] if x["id"] == g["id"]][0]; check("its play time is counted", g["seconds"] > 15, g["seconds"])
     r = call("emuremove", id="retroarch", saves=False); check("it can be removed, leaving its saves", not r.get("error") and r.get("left"), r)

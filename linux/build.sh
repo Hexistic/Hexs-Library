@@ -10,6 +10,9 @@ cp hexs-library.desktop hex.png "$out/app/"
 mv "$out/app/hex.png" "$out/app/hexs-library.png"
 ln -sf hexs-library.png "$out/app/.DirIcon"
 cp ../LICENSE ../LICENSES.txt "$out/app/"
+curl -fsSL -o "$out/app/ICU-LICENSE.txt" https://raw.githubusercontent.com/unicode-org/icu/release-72-1/icu4c/LICENSE
+notices="$(dirname "$(readlink -f "$(command -v dotnet)")")/ThirdPartyNotices.txt"
+if [ -f "$notices" ]; then cp "$notices" "$out/app/DOTNET-NOTICES.txt"; fi
 cat > "$out/app/AppRun" <<'END'
 #!/bin/sh
 exec "$(dirname "$(readlink -f "$0")")/usr/bin/hexs-library" "$@"

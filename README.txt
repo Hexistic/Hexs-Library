@@ -6,6 +6,10 @@ STARTING
   It needs Windows 10 or 11, and shows itself in a Microsoft Edge or Chrome window.
   Windows may say the publisher is unknown, because the program isn't signed.
 
+LINUX (BETA)
+  There is a separate download for Linux, an AppImage. How to use it, and what is
+  different there, is on the project's page: https://github.com/Hexistic/Hexs-Library
+
 UPDATING FROM AN OLDER VERSION
   Close the library, then replace the old program with the new one and keep your
   "data" folder. Your games, notes, name and pictures carry over. A copy of the old

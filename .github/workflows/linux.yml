@@ -39,7 +39,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -yq xvfb openbox xdotool imagemagick zenity desktop-file-utils dbus-x11 libsdl2-2.0-0 libegl1 libgl1 libopengl0 pcmanfm x11-utils
           chmod +x Hexs-Library-x86_64.AppImage
-          mkdir -p "$HOME/bin" && printf '#!/bin/sh\nexec /usr/bin/google-chrome --no-first-run "$@"\n' > "$HOME/bin/google-chrome-stable" && chmod +x "$HOME/bin/google-chrome-stable"
+          mkdir -p "$HOME/bin" && printf '#!/bin/sh\nexec /usr/bin/google-chrome --no-first-run --password-store=basic "$@"\n' > "$HOME/bin/google-chrome-stable" && chmod +x "$HOME/bin/google-chrome-stable"
           echo "$HOME/bin" >> "$GITHUB_PATH"
       - run: xvfb-run -a -s "-screen 0 1400x900x24" dbus-run-session -- sh -c 'openbox & python3 linux/test.py Hexs-Library-x86_64.AppImage shots ${{ matrix.part }}'
         env:
