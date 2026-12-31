@@ -19,7 +19,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Hex's Library")]
 [assembly: AssemblyProduct("Hex's Library")]
-[assembly: AssemblyVersion("3.2.0.0")]
+[assembly: AssemblyVersion("3.3.0.0")]
 #if !LINUX
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2")]
 #endif
@@ -108,11 +108,11 @@ namespace HexsLibrary
                     }
                     Load();
                     token = Guid.NewGuid().ToString("N");
-                    foreach (var f in new[] { "index.html", "app.css", "app.js", "judge.js", "museum.js", "museum.css", "roulette.js", "roulette.css", "wishlist.js", "wishlist.css", "people.js", "compare.js", "music.js", "news.js", "more.css", "store.js", "center.js", "downloads.js", "platform.css", "aims.js", "health.js", "foryou.js", "showcase.js", "plus.css", "cinema.js", "characters.js", "cinema.css", "kit.js", "settings.js", "settings.css" })
+                    foreach (var f in new[] { "index.html", "app.css", "app.js", "judge.js", "museum.js", "museum.css", "roulette.js", "roulette.css", "wishlist.js", "wishlist.css", "people.js", "compare.js", "music.js", "news.js", "more.css", "store.js", "center.js", "downloads.js", "platform.css", "aims.js", "health.js", "files.js", "scenes.js", "scenes.css", "hand.js", "hand.css", "secrets.js", "foryou.js", "showcase.js", "plus.css", "cinema.js", "characters.js", "cinema.css", "kit.js", "settings.js", "settings.css" })
                         using (var s = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(f), Encoding.UTF8))
                             pages["/" + (f == "index.html" ? "" : f)] = Encoding.UTF8.GetBytes(s.ReadToEnd().Replace("%TOKEN%", token).Replace("%OS%", Os.Id).Replace("%VERSION%", Updates.Now.ToString()));
                     File.Delete(LookPath("bg-draft"));
-                    File.Delete(LookPath("me-draft"));
+                    File.Delete(LookPath("me-draft")); File.Delete(MovingDraft);
                     Play.Recover();
                     Downloads.Begin();
                     var listener = Listen(back);
@@ -120,6 +120,7 @@ namespace HexsLibrary
                     var t = new Thread(() => Serve(listener)) { IsBackground = true };
                     t.Start();
                     Updates.Begin();
+                    Lost.Begin();
                     if (back > 0) Updates.Up(putBack);
                     // After an update the window that is already there connects again by itself. If it was closed meanwhile, a new one opens.
                     if (window && back > 0) new Thread(() => { Thread.Sleep(15000); if (!asked) OpenWindow(port.ToString()); }) { IsBackground = true }.Start();
@@ -315,6 +316,7 @@ namespace HexsLibrary
                     c.Response.Headers["Cache-Control"] = "max-age=31536000";
                     Send(c, 200, Museum.TypeOf(img), img);
                 }
+                else if (path == "/secrets.tsv") { c.Response.Headers["Cache-Control"] = "no-cache"; Send(c, 200, "text/plain; charset=utf-8", Secrets.Table()); }
                 else if (path == "/characters.tsv") { c.Response.Headers["Cache-Control"] = "no-cache"; Send(c, 200, "text/plain; charset=utf-8", Cast.Table()); }
                 else if (path.StartsWith("/portrait/"))
                 {
@@ -354,6 +356,10 @@ namespace HexsLibrary
                     if (f == null || !File.Exists(f)) { Send(c, 404, "text/plain", new byte[0]); return; }
                     c.Response.Headers["Cache-Control"] = "max-age=31536000";
                     Send(c, 200, "image/jpeg", File.ReadAllBytes(f));
+                }
+                else if (path.StartsWith("/look/move/"))
+                {
+                    if (!ServeScene(c, path.Substring(11))) Send(c, 404, "text/plain", new byte[0]);
                 }
                 else if (path.StartsWith("/track/"))
                 {

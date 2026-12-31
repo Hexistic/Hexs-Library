@@ -49,6 +49,12 @@
     <EmbeddedResource Include="../src/ui/platform.css" LogicalName="platform.css" />
     <EmbeddedResource Include="../src/ui/aims.js" LogicalName="aims.js" />
     <EmbeddedResource Include="../src/ui/health.js" LogicalName="health.js" />
+    <EmbeddedResource Include="../src/ui/files.js" LogicalName="files.js" />
+    <EmbeddedResource Include="../src/ui/scenes.js" LogicalName="scenes.js" />
+    <EmbeddedResource Include="../src/ui/scenes.css" LogicalName="scenes.css" />
+    <EmbeddedResource Include="../src/ui/hand.js" LogicalName="hand.js" />
+    <EmbeddedResource Include="../src/ui/hand.css" LogicalName="hand.css" />
+    <EmbeddedResource Include="../src/ui/secrets.js" LogicalName="secrets.js" />
     <EmbeddedResource Include="../src/ui/foryou.js" LogicalName="foryou.js" />
     <EmbeddedResource Include="../src/ui/showcase.js" LogicalName="showcase.js" />
     <EmbeddedResource Include="../src/ui/plus.css" LogicalName="plus.css" />
@@ -59,6 +65,7 @@
     <EmbeddedResource Include="../src/ui/settings.js" LogicalName="settings.js" />
     <EmbeddedResource Include="../src/ui/settings.css" LogicalName="settings.css" />
     <EmbeddedResource Include="../src/museum/characters.tsv" LogicalName="characters.tsv" />
+    <EmbeddedResource Include="../src/museum/secrets.tsv" LogicalName="secrets.tsv" />
     <EmbeddedResource Include="../src/museum/trailers.tsv" LogicalName="trailers.tsv" />
     <EmbeddedResource Include="../src/museum/series.tsv" LogicalName="series.tsv" />
     <EmbeddedResource Include="../src/museum/adventures.tsv" LogicalName="adventures.tsv" />

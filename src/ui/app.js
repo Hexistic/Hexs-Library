@@ -88,11 +88,12 @@ async function api(name,body){
   if(sample&&!READS.includes(name)){say('These are sample games. Connect an emulator to use your own.');return}
   const poll=name=='state',r=await ask(name,poll?{have:S?.print}:body);
   if(!r||!r.games)return r;
-  const was=S;S=r;
+  const was=S;S=r;if(!was)HAND.first();
   if(!sample&&r.histV!=H.v)H=await ask('history')||H;
   if(poll&&was&&typing())dirty=true;else draw(!!was);
   if(was&&r.launchNoteAt!=was.launchNoteAt)say(r.launchNote);
   if(r.fresh.length&&!sample)PEOPLE.cheer();
+  FILES.news();
   return r;
 }
 const typing=()=>{const e=document.activeElement;return e&&e.closest('main')&&/INPUT|TEXTAREA|SELECT/.test(e.tagName)};
@@ -117,16 +118,17 @@ const face=(s,l)=>`<span class="hex" style="--s:${s}px">${meUrl(l)?`<img src="${
 const look=()=>draft||S.look;
 let veilFor='';
 function dress(){
-  const l=look(),r=document.documentElement,s=r.style,page=l.bgColor,cream=contrast('#fff4d6',page)>=contrast('#1d160a',page),wish=cream?(l.theme=='hex'?'#fff4d6':'#f4f6fa'):'#1b1712',ink=contrast(wish,page)<7?cream?'#ffffff':'#000000':wish,img=l.bgOn&&bgUrl(l);
+  const l=look(),r=document.documentElement,s=r.style,page=l.bgColor,cream=contrast('#fff4d6',page)>=contrast('#1d160a',page),wish=cream?(l.theme=='hex'?'#fff4d6':'#f4f6fa'):'#1b1712',ink=contrast(wish,page)<7?cream?'#ffffff':'#000000':wish;
   // Panels stand out toward the ink, or away from it when a mid-tone page leaves no room.
   const lift=contrast(ink,page)<9?cream?'#000000':'#ffffff':ink,panel=mix(page,lift,cream?.94:.93),panel2=mix(page,lift,cream?.87:.86),soft=toward(mix(ink,page,.74),ink,4.5,page,panel2);
   r.dataset.theme=l.theme;s.colorScheme=cream?'dark':'light';
   const set={page,ink,panel,panel2,line:mix(page,ink,.76),soft,field:mix(page,ink,cream?.97:.99),accent:l.accent,on:contrast('#ffffff',l.accent)>=contrast('#14100a',l.accent)?'#ffffff':'#14100a',mark:toward(l.accent,ink,4.5,page,panel2),good:toward('#5fd38d',ink,4.5,page,panel),bad:toward(cream?'#ff8a75':'#c22b12',ink,4.5,page,panel)};
   set.accent2=mix(l.accent,set.on=='#ffffff'?'#000000':'#ffffff',.86);
-  set.side=img?panel+'eb':panel;set.top=img?page+'e6':page;
+  const scene=SCENES.sync(l,{page,accent:l.accent,ink,soft,dark:cream}),img=!scene&&(SCENES.trying()?SCENES.cfg().bgOn:l.bgOn)&&bgUrl(l),behind=img||scene&&scene!='none';
+  set.side=behind?panel+'eb':panel;set.top=behind?page+'e6':page;
   if(contrast(set.on,l.accent)<4.5)set.on='#000000';
   for(const k in set)s.setProperty('--'+k,set[k]);
-  const wall=$('#wall'),veil=$('#veil');wall.hidden=veil.hidden=!img;
+  const wall=$('#wall'),veil=$('#veil');wall.hidden=!img;veil.hidden=!behind;
   if(img){
     const u=`url("${img}")`;if(wall.dataset.u!=u){wall.style.backgroundImage=u;wall.dataset.u=u}
     wall.style.filter=`brightness(${l.bgBright/100}) blur(${l.bgBlur}px)`;wall.style.opacity=l.bgOpacity/100;
@@ -143,12 +145,16 @@ async function guard(img,l,page,soft){
     try{const i=new Image();i.src=img;await i.decode();const c=document.createElement('canvas');c.width=40;c.height=24;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0,40,24);pixels[img]=x.getImageData(0,0,40,24).data}catch{return}
     if(veilFor!=key)return;
   }
-  const p=pixels[img],bg=rgb(page),o=l.bgOpacity/100,b=l.bgBright/100,dark=lum(soft)>lum(page),seen=[];
+  $('#veil').style.background=page+Math.round(veil(pixels[img],l.bgBright/100,l.bgOpacity/100,page,soft)*255).toString(16).padStart(2,'0');
+}
+/// p: the picture's dots. b and o: how bright and how solid it is shown.
+function veil(p,b,o,page,soft){
+  const bg=rgb(page),dark=lum(soft)>lum(page),seen=[];
   for(let i=0;i<p.length;i+=4)seen.push([0,1,2].map(k=>p[i+k]*b*o+bg[k]*(1-o)));
   seen.sort((x,y)=>lumA(x)-lumA(y));
   const worst=seen[Math.floor((seen.length-1)*(dark?.98:.02))],want=lum(soft);let a=0;
   while(a<.95&&ratio(want,lumA(worst.map((v,k)=>v*(1-a)+bg[k]*a)))<4.6)a+=.05;
-  $('#veil').style.background=page+Math.round(a*255).toString(16).padStart(2,'0');
+  return a;
 }
 
 // ---------- building blocks ----------
@@ -170,11 +176,11 @@ document.addEventListener('error',e=>{
   const g=byId(box.dataset.cov)||S.wishes.find(w=>w.id==box.dataset.cov);if(g)box.outerHTML=noArt(g);
 },true);
 // even: the frame takes the shape of the console's boxes, for shelves that hold one console only.
-const card=(g,more,even)=>`<article class="card${g.need?' off':''}"><a href="#/game/${g.id}" data-k="g${g.id}">${KIT.frame(cover(g),g.sys,{own:even,glow:g.art=='box'?`/cover/${g.id}?v=${g.artV}`:'',more:g.status?`<span class="stamp ${g.status}" title="${STATUS[g.status]}"><svg viewBox="0 0 14 14" aria-hidden="true">${MARK[g.status]}</svg></span>`:''})}<span class="cap"><b>${esc(g.title)}</b><span class="soft">${more||esc(g.need?g.need[0]:[sysOf(g)[0],g.date.slice(0,4)].filter(Boolean).join(', '))}</span>${g.status?`<span class="vh">${STATUS[g.status]}</span>`:''}</span></a>${g.fav?HEART:''}${g.need||on(g)?'':`<button class="quick" data-do="launch" data-id="${g.id}" aria-label="Play ${esc(g.title)}" title="Play">${PLAY}</button>`}</article>`;
+const card=(g,more,even)=>`<article class="card${g.need?' off':''}${g.lost?' lost':''}"><a href="#/game/${g.id}" data-k="g${g.id}">${KIT.frame(cover(g),g.sys,{own:even,glow:g.art=='box'?`/cover/${g.id}?v=${g.artV}`:'',more:(g.status?`<span class="stamp ${g.status}" title="${STATUS[g.status]}"><svg viewBox="0 0 14 14" aria-hidden="true">${MARK[g.status]}</svg></span>`:'')+FILES.mark(g)})}<span class="cap"><b>${esc(g.title)}</b><span class="soft">${more||esc(g.need?g.need[0]:[sysOf(g)[0],g.date.slice(0,4)].filter(Boolean).join(', '))}</span>${g.status?`<span class="vh">${STATUS[g.status]}</span>`:''}</span></a>${g.fav?HEART:''}${g.need||on(g)?'':`<button class="quick" data-do="launch" data-id="${g.id}" aria-label="Play ${esc(g.title)}" title="Play">${PLAY}</button>`}</article>`;
 window.HEX_CARD=card; // the encyclopedia has a card of its own by that name
 const row=(l,f)=>`<div class="row">${l.map(g=>card(g,f&&f(g))).join('')}</div>`;
 const lastly=g=>ago(g.last)+(g.seconds>=30?', '+hours(g.seconds):'');
-const playBtn=(g,big)=>on(g)?`<button class="btn go${big?' big':''}" disabled>Running now</button>`:g.need?`<a class="btn go${big?' big':''}" href="#/${g.need[2]||'emulators'}">Get an emulator</a>`:`<button class="btn go${big?' big':''}" data-do="launch" data-id="${g.id}" data-k="play">${PLAY}Play</button>`;
+const playBtn=(g,big)=>on(g)?`<button class="btn go${big?' big':''}" disabled>Running now</button>`:g.lost&&g.lost!='damaged'?FILES.button(g,big):g.need?`<a class="btn go${big?' big':''}" href="#/${g.need[2]||'emulators'}">Get an emulator</a>`:`<button class="btn go${big?' big':''}" data-do="launch" data-id="${g.id}" data-k="play">${PLAY}Play</button>`;
 const shotOf=g=>g.shot?`/cover/${g.id}-shot?v=${g.shot}`:g.titleShot?`/cover/${g.id}-title?v=${g.titleShot}`:'';
 const opt=(v,t,cur)=>`<option value="${esc(v)}"${v==cur?' selected':''}>${esc(t)}</option>`;
 const seg=(name,cur,list)=>`<span class="seg" role="group">${list.map(([v,t])=>`<button data-seg="${name}" data-v="${v}" data-k="${name+v}" aria-pressed="${v==cur}">${t}</button>`).join('')}</span>`;
@@ -196,7 +202,7 @@ function heat(ses,weeks=26){
 
 // ---------- pages ----------
 const route=()=>{const p=location.hash.replace(/^#\/?/,'').split('/');const d=s=>{try{return decodeURIComponent(s||'')}catch{return s}};return{page:p[0]||'home',id:p[1]||'',id2:d(p[2])}};
-const PAGES={home,library,game:CINEMA.page,...CAST.pages,collections:collectionsPage,collection:collectionPage,stats,history:historyPage,profile,emulators,duplicates,roulette:ROULETTE.page,...WISHLIST.pages,...MUSEUM.pages,...PEOPLE.pages,compare:COMPARE.page,soundtracks:MUSIC.page,news:NEWS.page,store:STORE.page,storegame:STORE.one,sources:STORE.sources,emulator:CENTER.single,downloads:DOWNLOADS.page,...AIMS.pages,...HEALTH.pages,...FORYOU.pages,settings:SETTINGS.page};
+const PAGES={home,library,game:CINEMA.page,...CAST.pages,collections:collectionsPage,collection:collectionPage,stats,history:historyPage,profile,emulators,duplicates,roulette:ROULETTE.page,...WISHLIST.pages,...MUSEUM.pages,...PEOPLE.pages,compare:COMPARE.page,soundtracks:MUSIC.page,news:NEWS.page,store:STORE.page,storegame:STORE.one,sources:STORE.sources,emulator:CENTER.single,downloads:DOWNLOADS.page,...AIMS.pages,...HEALTH.pages,...FILES.pages,...FORYOU.pages,settings:SETTINGS.page,backgrounds:SCENES.page,hand:HAND.page,...SECRETS.pages};
 const TITLES=KIT.titles;
 function draw(still){
   dirty=false;
@@ -205,17 +211,17 @@ function draw(still){
   const b=$('#busy');b.hidden=!S.busy;b.lastElementChild.textContent=S.busy;
   document.documentElement.style.setProperty('--w',F.w+'px');
   const vis=visible(),cur=on=>on?' aria-current="page"':'',cons=countBy(vis),mine=collections(),p=r.page;
-  const here=MUSEUM.mine(p)?'museum':p=='library'?F.sys?'':'library':{wish:'wishlist',activity:'history',compare:'library',duplicates:'library',character:'characters',castset:'characters',storegame:'store',sources:'store',emulator:'emulators',collection:AUTO[r.id]?'collections':''}[p]??p;
+  const here=MUSEUM.mine(p)?'museum':p=='library'?F.sys?'':'library':{wish:'wishlist',activity:'history',compare:'library',duplicates:'library',character:'characters',castset:'characters',secret:'secrets',storegame:'store',sources:'store',emulator:'emulators',collection:AUTO[r.id]?'collections':''}[p]??p;
   KIT.menu(here,cons.map(([k,n])=>`<a class="sub" href="#/library" data-sys="${k}" data-k="c${k}"${cur(p=='library'&&F.sys==k)}><i style="--c:${SYS[k][1]}"></i><span>${SYS[k][0]}</span><span class="num">${n}</span></a>`).join(''),
-    mine.map(c=>`<a class="sub" href="#/collection/${c.id}" data-k="o${c.id}"${cur(p=='collection'&&r.id==c.id)}><span>${esc(c.name)}</span><span class="num">${c.games.filter(byId).length}</span></a>`).join(''),{downloads:DOWNLOADS.count()});
+    mine.map(c=>`<a class="sub" href="#/collection/${c.id}" data-k="o${c.id}"${cur(p=='collection'&&r.id==c.id)}><span>${esc(c.name)}</span><span class="num">${c.games.filter(byId).length}</span></a>`).join(''),{downloads:DOWNLOADS.count(),files:FILES.count()});
   SETTINGS.after();  if(!$('#note').dataset.gone)sample?note('You are looking at sample games with made-up play time.','<button data-do="unsample">Clear them</button>'):note(...WISHLIST.news()||['']);
   $('#back').hidden=r.page=='home';
   const m=$('#main');m.classList.toggle('still',!!still);
   m.innerHTML=(PAGES[r.page]||home)(r.id);
-  document.title=(MUSEUM.mine(r.page)?MUSEUM.title():r.page=='game'&&byId(r.id)?.title||r.page=='wish'&&WISHLIST.title(r.id)||r.page=='emulator'&&CENTER.title(r.id)||r.page=='storegame'&&STORE.title(r.id)||CAST.title(r)||TITLES[r.page]||({profile:'Profile',duplicates:'Duplicates',activity:'Activity',compare:'Compare games',sources:'Sources',collection:collected(r.id)?.name}[r.page]||'Library'))+" - Hex's Library";
+  document.title=(MUSEUM.mine(r.page)?MUSEUM.title():r.page=='game'&&byId(r.id)?.title||r.page=='wish'&&WISHLIST.title(r.id)||r.page=='emulator'&&CENTER.title(r.id)||r.page=='storegame'&&STORE.title(r.id)||CAST.title(r)||SECRETS.title(r)||TITLES[r.page]||({profile:'Profile',duplicates:'Duplicates',activity:'Activity',compare:'Compare games',backgrounds:'Backgrounds',hand:'Handheld Mode',sources:'Sources',collection:collected(r.id)?.name}[r.page]||'Library'))+" - Hex's Library";
   if(key)$(`[data-k="${CSS.escape(key)}"]`)?.focus({preventScroll:true});
-  if(!still)KIT.seen();KIT.ends();MUSEUM.after();ROULETTE.after();MUSIC.after();DOWNLOADS.top();STORE.greet();FORYOU.after();CINEMA.after();CAST.after();
-  if(r.page=='game'||r.page=='home')about(r.page=='game'?r.id:$('[data-about]')?.dataset.about);
+  if(!still)KIT.seen();KIT.ends();MUSEUM.after();ROULETTE.after();MUSIC.after();DOWNLOADS.top();STORE.greet();FORYOU.after();CINEMA.after();CAST.after();SECRETS.after();HAND.after();
+  if(r.page=='hand'){if(r.id=='game')about(r.id2)}else if(r.page=='game'||r.page=='home')about(r.page=='game'?r.id:$('[data-about]')?.dataset.about);
 }
 // Descriptions are fetched when needed, so a big library stays quick.
 async function about(id){
@@ -223,7 +229,7 @@ async function about(id){
   if(!abouts[id]||abouts[id].at!=g.looked+g.edited.join()+g.date+g.dev){const a=await ask('about',{id});if(!a)return;abouts[id]={...a,at:g.looked+g.edited.join()+g.date+g.dev}}
   const a=abouts[id];for(const el of $$(`[data-about="${id}"]`)){const short=el.dataset.short;
   let t=a.desc;if(short&&t){const s=t.split('\n')[0].match(/[^.!?]+[.!?]+(?=\s|$)/g)||[t];t='';for(const x of s){if(t&&(t+x).length>260)break;t+=x}}
-  el.textContent=t||(short?'':S.busy?'Looking for a description...':'No description yet. You can write one with Edit details.');el.classList.toggle('soft',!a.desc)}
+  el.textContent=t||(short?'':S.busy?'Looking for a description...':'No description yet. You can write one with Edit details.');el.classList.toggle('soft',!a.desc);const h=el.closest('.h-about');if(h)h.hidden=!t&&!h.querySelector('.h-note')}
   const w=$('#wikiby');if(w)w.hidden=!(a.wiki&&a.desc&&!g.edited.includes('desc'));
 }
 function firstRun(){
@@ -381,6 +387,7 @@ function tune(){
   <section><h2>Theme</h2><div class="themes">${Object.entries(THEMES).map(([id,t])=>`<button data-theme-id="${id}" data-k="t${id}" style="--p:${t[1]};--q:${t[2]};--i:${contrast('#ffffff',t[1])>4.5?'#fff':'#1b1712'}" aria-pressed="${d.theme==id}">${t[0]}</button>`).join('')}</div></section>
   <section><h2>Accent color</h2>${sw('accent',ACCENTS)}</section>
   <section><h2>Background color</h2>${sw('bgColor',PAGECOLORS)}</section>
+  <section><h2>Moving background</h2><p>${d.scene.kind?`${esc(SCENES.name(d.scene.kind))} is in use, in front of your picture and color.`:'Scenes, particles, landscapes, or a GIF or WebM of your own.'}</p><div class="set" style="margin-top:10px"><button class="btn" data-do="toscenes" data-k="toscenes">Backgrounds</button>${d.scene.kind?'<button class="link" data-do="sceneoff">Turn it off</button>':''}</div></section>
   <section><h2>Background picture</h2><div class="set"><button class="btn" data-do="pickbg" data-k="pickbg">${has?'Change picture':'Choose a picture'}</button>${has?'<button class="link" data-do="dropbg">Remove</button>':''}</div>${has?`<label class="check"><input type="checkbox" id="bgon" data-k="bgon" ${d.bgOn?'checked':''}> Show the picture</label>`:''}${has&&d.bgOn?slide('bgBright','Brightness',10,100,'%')+slide('bgBlur','Blur',0,40,'')+slide('bgOpacity','Opacity',10,100,'%')+'<p>If a picture is too bright or busy to read over, it is toned down just enough behind the text.</p>':''}
   <p style="margin-top:10px">Pictures are checked for adult content on this PC before they are used. They are never uploaded, and your original file is never changed.</p></section>
   ${route().page=='profile'?'':SHOWCASE.editor()}
@@ -406,7 +413,7 @@ async function choose(what,extra){
   const body={id:got.pending,what,game,...extra,data:c.toDataURL(Math.max(c.width,c.height)>400?'image/jpeg':'image/png',.92).split(',')[1]};
   if(game){await api('usepicture',body);lock(false);return}
   const r=await ask('usepicture',body);
-  if(r&&draft){if(what=='me')draft.meDraft=r.draft;else{draft.bgDraft=r.draft;draft.bgOn=true}tune();if(route().page=='profile')draw(true)}else lock(false);
+  if(r&&draft){if(what=='me')draft.meDraft=r.draft;else{draft.bgDraft=r.draft;draft.bgOn=true;draft.scene={...draft.scene,kind:''}}tune();if(route().page=='profile')draw(true)}else lock(false);
 }
 
 // ---------- pop-ups ----------
@@ -445,7 +452,7 @@ async function setCover(how,x){const g=covered(),r=await api('setcover',{id:g.id
 
 const here=()=>route().id,edit=body=>api('game',{id:here(),...body});
 
-const acts={...MUSEUM.acts,...ROULETTE.acts,...WISHLIST.acts,...PEOPLE.acts,...COMPARE.acts,...MUSIC.acts,...NEWS.acts,...DOWNLOADS.acts,...CENTER.acts,...STORE.acts,...AIMS.acts,...HEALTH.acts,...FORYOU.acts,...SHOWCASE.acts,...CINEMA.acts,...CAST.acts,...KIT.acts,...SETTINGS.acts,
+const acts={...MUSEUM.acts,...ROULETTE.acts,...WISHLIST.acts,...PEOPLE.acts,...COMPARE.acts,...MUSIC.acts,...NEWS.acts,...DOWNLOADS.acts,...CENTER.acts,...STORE.acts,...AIMS.acts,...HEALTH.acts,...FILES.acts,...SCENES.acts,...HAND.acts,...SECRETS.acts,...FORYOU.acts,...SHOWCASE.acts,...CINEMA.acts,...CAST.acts,...KIT.acts,...SETTINGS.acts,
   back:()=>history.length>1?history.back():location.hash='#/',
   launch:async b=>{const g=byId(b.dataset.id);await saveMemo();if(await api('launch',{id:g.id})){MUSIC.pause();say('Starting '+g.title)}},
   random:()=>{const skip=$('#skipdone')?.checked,l=visible().filter(g=>!skip||!isDone(g)),r=l.filter(g=>!g.need),p=r.length?r:l;if(!p.length)return say(skip&&visible().length?'You have completed them all. Untick the box to pick from everything.':'There are no games to pick from yet.');const g=p[Math.random()*p.length|0];location.hash='#/game/'+g.id;say('The cat put its paw on this one.')},
@@ -485,8 +492,9 @@ const acts={...MUSEUM.acts,...ROULETTE.acts,...WISHLIST.acts,...PEOPLE.acts,...C
   // customize
   tune:()=>{draft={...S.look,shows:SHOWCASE.copy()};tune();$('#myname').focus()},pickme:()=>choose('me'),pickbg:()=>choose('bg'),
   dropme:()=>{draft.meDraft=draft.meV=0;tune();redo()},dropbg:()=>{draft.bgDraft=draft.bgV=0;draft.bgOn=false;tune();redo()},
-  resetlook:()=>{Object.assign(draft,FRESH,{bgOn:false});tune();redo();say('Back to the original look. Your name and pictures are still here. Press Save to keep it.')},
-  savelook:async()=>{const d=draft,pick=w=>d[w+'Draft']?'draft':d[w+'V']?'keep':'none',body={name:d.name,theme:d.theme,accent:d.accent,bgColor:d.bgColor,bgOn:!!d.bgOn,bgBright:d.bgBright,bgBlur:d.bgBlur,bgOpacity:d.bgOpacity,bg:pick('bg'),me:pick('me'),shows:d.shows};const r=await ask('savelook',body);if(!r)return;S=r;draft=null;tune();draw(true);say('Saved.')},
+  resetlook:()=>{Object.assign(draft,FRESH,{bgOn:false,scene:{...draft.scene,kind:''}});tune();redo();say('Back to the original look. Your name and pictures are still here. Press Save to keep it.')},
+  savelook:async()=>{const d=draft,pick=w=>d[w+'Draft']?'draft':d[w+'V']?'keep':'none',body={name:d.name,theme:d.theme,accent:d.accent,bgColor:d.bgColor,bgOn:!!d.bgOn,bgBright:d.bgBright,bgBlur:d.bgBlur,bgOpacity:d.bgOpacity,bg:pick('bg'),me:pick('me'),shows:d.shows,scene:d.scene.kind?'':'off'};const r=await ask('savelook',body);if(!r)return;S=r;draft=null;tune();draw(true);say('Saved.')},
+  toscenes:()=>{acts.cancellook();location.hash='#/backgrounds'},sceneoff:()=>{draft.scene={...draft.scene,kind:''};tune()},
   cancellook:()=>{draft=null;ask('droplook');tune();draw(true)},
   shut:()=>$('#dlg').close(),
 };
@@ -514,7 +522,7 @@ document.addEventListener('change',e=>{
   else if(t.id=='memo')saveMemo();
   else if(t.id=='em')edit({emu:t.value});
   else if(t.id=='skipdone')store('skipdone',t.checked);
-  else if(t.id=='bgon'){draft.bgOn=t.checked;tune()}
+  else if(t.id=='bgon'){draft.bgOn=t.checked;if(t.checked)draft.scene={...draft.scene,kind:''};tune()}
   else if(t.name=='kind'&&$('#corebox'))$('#corebox').hidden=t.value!='retroarch';
 });
 document.addEventListener('input',e=>{
@@ -540,7 +548,7 @@ addEventListener('hashchange',async()=>{
   const m=$('#memo');if(m){const g=byId(at.split('/')[2]);if(g&&m.value.trim()!=g.note){g.note=m.value.trim();if(!sample)ask('game',{id:g.id,note:g.note})}}
   at=location.hash;tip.hidden=true;if(route().page!='library'&&route().page!='game'){F.q='';$('#q').value=''}if(route().page=='duplicates')dupes=null;MUSIC.leave();
   if($('dialog[open]'))$('dialog[open]').close();
-  const y=spots[at]||0;if(!['library','game','store','storegame'].includes(route().page))limit=120;draw();const jump=['library','wishlist','collection','history','activity','soundtracks','news','store','emulators'].includes(route().page)&&y;scrollTo(0,jump||0);
+  const y=spots[at]||0;if(!['hand','library','game','store','storegame'].includes(route().page))limit=120;draw();if(HAND.on())return;const jump=['library','wishlist','secrets','collection','history','activity','soundtracks','news','store','emulators'].includes(route().page)&&y;scrollTo(0,jump||0);
 });
 
 // Arrow keys and a controller both move to whatever is nearest in that direction.
@@ -553,22 +561,28 @@ function move(dx,dy){
     const off=dx?Math.max(0,Math.abs(y)-(a.height+b.height)/2+6):Math.max(0,Math.abs(x)-(a.width+b.width)/2+6),s=f+off*3+Math.abs(dx?y:x)*.12;if(s<bs){bs=s;best=e}}
   if(best){best.focus({preventScroll:true});best.scrollIntoView({block:best.closest('#top,#side')?'nearest':'center',inline:'nearest'})}
 }
-const goBack=()=>{if($('dialog[open]'))$('dialog[open]').close();else if(KIT.isOpen())KIT.close();else if(draft)acts.cancellook();else if(MUSEUM.shut());else if(route().page!='home')acts.back()};
+const goBack=()=>{if($('dialog[open]'))$('dialog[open]').close();else if(KIT.isOpen())KIT.close();else if(draft)acts.cancellook();else if(MUSEUM.shut());else if(HAND.on())HAND.back();else if(route().page!='home')acts.back()};
 document.addEventListener('keydown',e=>{
   const field=/INPUT|SELECT|TEXTAREA/.test(e.target.tagName),m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
   if(m&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&(!field||e.target.type=='checkbox'||e.target.id=='q'&&e.key=='ArrowDown'||e.target.tagName=='SELECT'&&m[0])){e.preventDefault();move(...m)}
   else if(e.key=='/'&&!field&&!$('dialog[open]')){e.preventDefault();$('#q').focus()}
   else if(e.key=='Escape'&&!$('dialog[open]')){if(field)e.target.blur();else goBack()}
 });
-let held={};
+// What each button does can be changed, see hand.js.
+const DIR={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
+let held={},gone=true;
 setInterval(()=>{
-  if(!document.hasFocus())return;const p=[...navigator.getGamepads()].find(Boolean);if(!p)return;
-  const now={l:p.buttons[14]?.pressed||p.axes[0]<-.6,r:p.buttons[15]?.pressed||p.axes[0]>.6,u:p.buttons[12]?.pressed||p.axes[1]<-.6,d:p.buttons[13]?.pressed||p.axes[1]>.6,a:p.buttons[0]?.pressed,b:p.buttons[1]?.pressed,L:p.buttons[4]?.pressed,R:p.buttons[5]?.pressed};
+  const pads=[...navigator.getGamepads()].filter(Boolean);if(!pads.length||!S)return;
+  if(!document.hasFocus()){gone=true;return}
+  if(HAND.hears(pads)){gone=true;return}
+  const now=HAND.read(pads);
+  if(gone){gone=false;held={};for(const k in now)held[k]=1;return} // what is still held from a game that just closed counts for nothing here
+  for(const k in held)if(!now[k])held[k]=0;
   for(const k in now){
-    if(!now[k]){held[k]=0;continue}held[k]=(held[k]||0)+1;if(held[k]!=1&&!('lrud'.includes(k)&&held[k]>6&&held[k]%2==0))continue;
-    if(k=='a')document.activeElement.click();else if(k=='b')goBack();
-    else if(k=='L'||k=='R'){const t=Object.keys(TITLES),i=t.indexOf(route().page),n=t[(i+(k=='R'?1:t.length-1))%t.length];location.hash='#/'+(n=='home'?'':n)}
-    else move(...{l:[-1,0],r:[1,0],u:[0,-1],d:[0,1]}[k]);
+    held[k]=(held[k]||0)+1;if(held[k]!=1&&!(DIR[k]&&held[k]>6&&held[k]%2==0))continue;
+    if(HAND.press(k));else if(k=='select')document.activeElement.click();else if(k=='back')goBack();
+    else if(k=='prev'||k=='next'){const t=Object.keys(TITLES),i=t.indexOf(route().page),n=t[(i+(k=='next'?1:t.length-1))%t.length];location.hash='#/'+(n=='home'?'':n)}
+    else if(DIR[k])move(...DIR[k]);
   }
 },60);
 

@@ -95,7 +95,7 @@ def shelf():
     return r
 
 
-FAKE = '#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done > "$HOME/said-$(basename "$0").txt"\nenv > "$HOME/env.txt"\nexec sleep "${FAKE_SECONDS:-8}"\n'
+FAKE = '#!/bin/sh\nenv > "$HOME/env.txt"\nfor a in "$@"; do printf "%s\\n" "$a"; done > "$HOME/said-$(basename "$0").txt"\nexec sleep "${FAKE_SECONDS:-8}"\n'
 
 
 def shot(name):

@@ -58,6 +58,9 @@ namespace HexsLibrary
         public string backdrop = "";              // the background of its page, "" for the automatic one (since 3.1)
         public List<Clip> clips = new List<Clip>(); // trailers the person added
         public List<string> clipsOff = new List<string>(); // trailers that came with the program and were taken away
+        // since 3.3: how its file is doing, see Lost.cs
+        public string lost = "", lostAt = "", lostWhy = "", lostOf = ""; // what is wrong, since when, in words, and the size and time of a damaged file
+        public string print = "";                 // what its contents add up to, so that it is known again elsewhere
     }
 
     public class Session { public string id, game, title, sys, sysName, start; public double seconds; }
@@ -140,6 +143,14 @@ namespace HexsLibrary
         public string upAt = "", upFrom = "";                // when that last worked; the version before an update that is being put in place
         public Newer newer;                                  // the newest one found, null when this is it
 
+        // since 3.3
+        public Dictionary<string, string> volumes = new Dictionary<string, string>(); // which drive each game folder was on
+
+        public Scene scene = new Scene();                    // the moving background, see Scenes.cs
+        public Hand hand = new Hand();                       // Handheld Mode, see Hand.cs
+        public Dictionary<string, string> secrets = new Dictionary<string, string>(); // entries of the secrets encyclopedia, "found" or "want"
+        public bool secretsOpen;                             // show spoilers without asking
+
         /// Anything here means the game must be remembered even if its file goes away.
         public bool Worth(Game g)
         {
@@ -214,12 +225,16 @@ namespace HexsLibrary
             castFound = (castFound ?? new List<CastFound>()).Where(x => x != null && !string.IsNullOrEmpty(x.id) && x.games != null).ToList();
             cast = (cast ?? new List<CastFix>()).Where(x => x != null && !string.IsNullOrEmpty(x.id)).GroupBy(x => x.id).Select(x => x.First()).ToList();
             foreach (var c in cast) { c.add = c.add ?? new List<string>(); c.drop = c.drop ?? new List<string>(); c.pics = c.pics ?? new List<Pic>(); c.face = c.face ?? ""; }
-            upAt = upAt ?? ""; upFrom = upFrom ?? "";
+            upAt = upAt ?? ""; upFrom = upFrom ?? ""; volumes = volumes ?? new Dictionary<string, string>();
+            foreach (var g in games.Concat(past)) { g.lost = g.lost ?? ""; g.lostAt = g.lostAt ?? ""; g.lostWhy = g.lostWhy ?? ""; g.lostOf = g.lostOf ?? ""; g.print = g.print ?? ""; }
+            foreach (var g in past) g.lost = "";
+            scene = Scenes.Clean(scene); hand = Hand.Clean(hand); secrets = Secrets.Clean(secrets);
             shows = Personal.Clean(shows); passed = passed ?? new List<string>();
             foreach (var p in people)
             {
                 p.page = Media.Clean(p.page); p.castFavs = p.castFavs ?? new List<string>(); p.castNotes = p.castNotes ?? new Dictionary<string, string>();
                 p.castSets = Clean(p.castSets); p.castSeen = (p.castSeen ?? new List<CastSeen>()).Where(x => x != null && x.id != null).ToList();
+                p.scene = Scenes.Clean(p.scene); p.hand = Hand.Clean(p.hand); p.secrets = Secrets.Clean(p.secrets);
                 p.shows = Personal.Clean(p.shows); p.passed = p.passed ?? new List<string>();
                 foreach (var m in p.mine.Values) m.aims = Personal.Clean(m.aims);
             }

@@ -57,6 +57,17 @@ namespace HexsLibrary
         public static bool Fine(string dir) { return true; }
         public static string Disk(string dir) { return Path.GetPathRoot(dir); }
 
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+        static extern bool GetVolumeInformation(string root, System.Text.StringBuilder name, int nameSize, out uint serial, out uint most, out uint flags, System.Text.StringBuilder system, int systemSize);
+        /// Whether the whole drive or network share a file is on is missing.
+        public static bool Gone(string path) { try { string r = Path.GetPathRoot(path); return !string.IsNullOrEmpty(r) && !Directory.Exists(r); } catch (ArgumentException) { return false; } }
+        /// Tells one drive from another that has the same letter. "" when that can't be told.
+        public static string Volume(string dir)
+        {
+            try { string r = Path.GetPathRoot(dir); uint serial, most, flags; return !string.IsNullOrEmpty(r) && r.Length == 3 && GetVolumeInformation(r, null, 0, out serial, out most, out flags, null, 0) ? serial.ToString("x8") : ""; }
+            catch (ArgumentException) { return ""; }
+        }
+
         // ---------- programs ----------
 
         public static bool IsProgram(string file) { return file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase); }

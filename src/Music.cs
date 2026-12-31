@@ -138,6 +138,12 @@ namespace HexsLibrary
             lock (App.Gate) path = App.Data.tracks.Where(t => t.id == id).Select(t => t.path).FirstOrDefault();
             string type;
             if (path == null || !Types.TryGetValue(Path.GetExtension(path), out type) || !File.Exists(path)) return false;
+            return Send(c, path, type);
+        }
+
+        /// Sends a file, or the part of it that was asked for.
+        public static bool Send(HttpListenerContext c, string path, string type)
+        {
             using (var s = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             {
                 long from = 0, to = s.Length - 1;

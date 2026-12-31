@@ -142,7 +142,7 @@ const kept=new Map(),drafts={};
 const artOf=url=>{const m=/\/wiki\/([^?#]+)/.exec(url||'');try{return m?decodeURIComponent(m[1]).replace(/_/g,' '):''}catch{return''}};
 const enc=s=>encodeURIComponent(s),splitNames=s=>(s||'').split(/, (?!Inc|Ltd|LLC|Co\b|Corp)/).filter(Boolean);
 const con=id=>hall?.consoles.find(c=>c.sys==id),conName=c=>bare(c.article);
-async function needHall(){if(hall||hallBusy)return;hallBusy=true;const r=await ask('museumhall');hallBusy=false;if(r){hall=r;memo=null;for(const g of r.games){g.cover=g.covers.find(Boolean)||'';g.ord={};g.known=g.known.map(k=>{const p=k.split(':');g.ord[p[0]]=+p[1];return p[0]})}for(const [a,date,place,on] of r.releases){const k=date.slice(5);if(!r.later)r.later={};(r.later[k]=r.later[k]||[]).push({a:a.toLowerCase(),date,place,on})}if(mine(route().page))draw(true)}}
+async function needHall(){if(hall||hallBusy)return;hallBusy=true;const r=await ask('museumhall');hallBusy=false;if(r){hall=r;memo=null;for(const g of r.games){g.cover=g.covers.find(Boolean)||'';g.ord={};g.known=g.known.map(k=>{const p=k.split(':');g.ord[p[0]]=+p[1];return p[0]})}for(const [a,date,place,on] of r.releases){const k=date.slice(5);if(!r.later)r.later={};(r.later[k]=r.later[k]||[]).push({a:a.toLowerCase(),date,place,on})}if(mine(route().page)||['secrets','secret'].includes(route().page)||HAND.on()&&route().id=='secrets')draw(true)}}
 const mine=p=>['museum','archive','hall','exhibit','article'].includes(p);
 /// Every game with a page: the person's own first, then the well-known ones. One entry per game.
 let memo=null,memoFor='';
@@ -491,6 +491,8 @@ document.addEventListener('keydown',e=>{if($('#show').open&&(e.key=='ArrowLeft'|
 addEventListener('scroll',()=>lookUp(),{passive:true,capture:true});addEventListener('resize',()=>lookUp());
 addEventListener('hashchange',()=>{bad.clear();calOpen=false;const r=route();if((r.page=='exhibit'||r.page=='article')&&kept.get(shown())?.state=='ok')visit(shown())});
 
-return{hang,artOf,show:(l,n)=>{wallNow=l;view(n)},shut:()=>shut(true),pages:{museum,archive,hall:hallPage,exhibit,article},acts,mine,step,after:()=>lookUp(),parse,
+/// The box of a game that isn't in the library: the hall's cover when it has one, a plain card until then.
+const box=(a,title,sys)=>{needHall();const i=hall?.games.find(g=>a.includes(g.article.toLowerCase()));if(i?.sys.includes(sys))return face2(i,sys);const u='/museum/cover/'+i?.cover,e={title,date:''};return i?.cover?hang(u,blank(e,sys,true),'boxed'):blank(e,sys)};
+return{hang,artOf,box,show:(l,n)=>{wallNow=l;view(n)},shut:()=>shut(true),pages:{museum,archive,hall:hallPage,exhibit,article},acts,mine,step,after:()=>lookUp(),parse,
   title:()=>{const r=route();return r.page=='hall'?con(r.id)?conName(con(r.id)):'Museum':r.page=='exhibit'?(byId(r.id)?.title||'Game')+', in the museum':r.page=='article'?bare(decodeURIComponent(r.id)):r.page=='archive'?'Archive':'Museum'}};
 })();

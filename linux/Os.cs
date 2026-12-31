@@ -22,7 +22,7 @@ namespace HexsLibrary
         // ---------- new versions of the library ----------
 
         public const string Ending = ".AppImage";
-        public const int Beta = 2; // which beta this is; 0 for a finished version
+        public const int Beta = 1; // which beta this is; 0 for a finished version
         public static readonly Regex Release = new Regex(@"^Hexs-Library-x86_64\.AppImage\z");
         /// The AppImage this program was started from, "" when it wasn't one.
         public static string Self { get { return self ?? ""; } }
@@ -64,6 +64,18 @@ namespace HexsLibrary
         /// Never the places where every disk is, or one that holds the home folder.
         public static bool Fine(string dir) { return !Under(In(Home), dir) && dir != "/media" && dir != "/mnt" && dir != "/run/media"; }
         public static string Disk(string dir) { return dir; }
+    /// Whether the drive a file is on isn't mounted. Its folder is either gone or left behind empty.
+    public static bool Gone(string path)
+    {
+        var p = path.Split('/', StringSplitOptions.RemoveEmptyEntries); int first = path.StartsWith("/run/media/") ? 4 : path.StartsWith("/media/") ? 2 : path.StartsWith("/mnt/") ? 2 : 0;
+        for (int n = first; first > 0 && n <= (path.StartsWith("/media/" + Environment.UserName + "/") ? 3 : first) && n < p.Length; n++)
+        {
+            string at = "/" + string.Join("/", p.Take(n));
+            try { if (!Directory.Exists(at) || !Directory.EnumerateFileSystemEntries(at).Any()) return true; } catch (UnauthorizedAccessException) { } catch (IOException) { return true; }
+        }
+        return false;
+    }
+    public static string Volume(string dir) { return ""; } // drives are mounted under their own names here
 
         static string Env(string name) { return Environment.GetEnvironmentVariable(name) ?? ""; }
         public static string Home { get { string h = Env("HOME"); return h != "" ? h : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify); } }

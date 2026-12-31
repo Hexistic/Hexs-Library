@@ -65,6 +65,10 @@ namespace HexsLibrary
         public List<CastSet> castSets = new List<CastSet>();
         public Dictionary<string, string> castNotes = new Dictionary<string, string>();
         public List<CastSeen> castSeen = new List<CastSeen>();
+        public Scene scene = new Scene();
+        public Hand hand = new Hand();
+        public Dictionary<string, string> secrets = new Dictionary<string, string>();
+        public bool secretsOpen;
 
         static readonly KeyValuePair<FieldInfo, FieldInfo>[] twins = typeof(Person).GetFields(BindingFlags.Public | BindingFlags.Instance)
             .Where(f => f.Name != "id" && f.Name != "made" && f.Name != "mine").Select(f => new KeyValuePair<FieldInfo, FieldInfo>(f, typeof(Db).GetField(f.Name))).ToArray();
@@ -208,7 +212,7 @@ namespace HexsLibrary
                         if (p.id == Data.me) throw new UserError("Switch to another profile first, then delete this one.");
                         Data.people.Remove(p);
                         foreach (var w in p.wishes) File.Delete(CoverPath(w.id));
-                        File.Delete(FaceOf(p.id, "me")); File.Delete(FaceOf(p.id, "bg"));
+                        File.Delete(FaceOf(p.id, "me")); File.Delete(FaceOf(p.id, "bg")); foreach (var f in p.scene.files) Scenes.Delete(f);
                     }
                     Save();
                     return State();

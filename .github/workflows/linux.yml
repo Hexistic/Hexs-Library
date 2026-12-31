@@ -136,6 +136,6 @@ jobs:
           name: appimage
       - run: |
           sha256sum -c SHA256.txt
-          gh release create v3.2-linux-beta2 Hexs-Library-x86_64.AppImage --target "$GITHUB_SHA" --prerelease --title "Hex's Library 3.2 for Linux (beta)" --notes-file linux/release.md
+          gh release create v3.3-linux-beta1 Hexs-Library-x86_64.AppImage --target "$GITHUB_SHA" --prerelease --title "Hex's Library 3.3 for Linux (beta)" --notes-file linux/release.md
         env:
           GH_TOKEN: ${{ github.token }}

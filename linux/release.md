@@ -1,6 +1,6 @@
-Hex's Library 3.2 for Linux: a new design, and it can now update itself. **It is a beta:** it passes automatic tests, but it hasn't been used much on real desktops yet.
+Hex's Library 3.3 for Linux: missing game files are noticed, backgrounds can move, and there is a Handheld Mode and an encyclopedia of secrets. **It is a beta:** it passes automatic tests, but it hasn't been used much on real desktops yet.
 
-Looking for Windows? Get [Hex's Library 3.2](https://github.com/Hexistic/Hexs-Library/releases/tag/v3.2).
+Looking for Windows? Get [Hex's Library 3.3](https://github.com/Hexistic/Hexs-Library/releases/tag/v3.3).
 
 ## How to start it
 

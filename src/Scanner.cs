@@ -46,6 +46,7 @@ namespace HexsLibrary
         {
             Scan();
             App.Save();
+            Lost.Prints();
             bool music; lock (App.Gate) music = App.Data.tracks.Count > 0 || App.Data.musicFolders.Count > 0;
             if (music) { Music.Scan(); App.Save(); App.Busy = "Checking your shelves"; }
             if (App.Data.autoArt) { App.Busy = "Finding pictures"; FetchArt(false); App.Save(); }
@@ -54,17 +55,23 @@ namespace HexsLibrary
         }
 
         public static readonly object Shelving = new object(); // held while games change places; profiles don't change meanwhile
-        public static void Scan() { lock (Shelving) Shelve(); }
+        /// moved: where games are expected now, when the person has shown the way (by the game's id).
+        public static void Scan(Dictionary<string, string> moved = null) { lock (Shelving) Shelve(moved ?? new Dictionary<string, string>()); }
 
-        static void Shelve()
+        /// What the library would make of a file, without adding it. Null when it isn't a game.
+        public static Game Peek(string file, string root) { lock (Shelving) { marked.Clear(); return Read(new FileInfo(file), root, new Dictionary<string, Game>()); } }
+
+        static void Shelve(Dictionary<string, string> moved)
         {
             string began = DateTime.UtcNow.ToString("o");
             Dictionary<string, Game> old;
-            List<string> folders;
+            List<Game> shelf;
+            List<string> folders, away = new List<string>();
             string ra;
             lock (App.Gate)
             {
                 old = App.Data.games.Concat(App.Data.past).GroupBy(g => g.id).ToDictionary(g => g.Key, g => g.First());
+                shelf = App.Data.games.ToList();
                 folders = App.Data.folders.ToList();
                 App.Data.emus.TryGetValue("retroarch", out ra);
             }
@@ -72,10 +79,11 @@ namespace HexsLibrary
             marked.Clear();
             foreach (var root in folders)
             {
-                if (!Directory.Exists(root))
+                if (Lost.Away(root, shelf))
                 {
                     // An unplugged drive should not wipe its games, favourites or play time.
-                    foreach (var g in old.Values.Where(g => Under(g.path, root))) now[g.id] = g;
+                    away.Add(root);
+                    foreach (var g in shelf.Where(g => Under(g.path, root))) now[g.id] = g;
                     continue;
                 }
                 var inFolder = new List<Game>();
@@ -93,7 +101,10 @@ namespace HexsLibrary
                 foreach (var g in inFolder.Where(g => !parts.Contains(g.path))) now[g.id] = g;
             }
             if (ra != null) Playlists(ra, old, now);
-            var past = KeepHistory(old, now);
+            // Games whose file is gone, although nobody took them off the shelf. Those that turn up elsewhere follow it; the others stay, marked.
+            var missed = shelf.Where(g => !now.ContainsKey(g.id) && !File.Exists(Game.Disk(g.path)) && (g.lost != "" || g.fromPlaylist && ra != null || moved.ContainsKey(g.id) || folders.Any(f => Under(g.path, f)))).ToList();
+            var past = KeepHistory(old, now, missed, moved);
+            bool changed; Lost.Mark(now.Values, away, out changed); Lost.At = DateTime.UtcNow.ToString("o");
             LocalArt(now.Values, ra);
             lock (App.Gate)
             {
@@ -104,18 +115,20 @@ namespace HexsLibrary
         }
 
         /// A game that was moved keeps its play time, favourite, name, note and pictures; one that vanished is remembered in case it returns.
-        static List<Game> KeepHistory(Dictionary<string, Game> old, Dictionary<string, Game> now)
+        static List<Game> KeepHistory(Dictionary<string, Game> old, Dictionary<string, Game> now, List<Game> missed, Dictionary<string, string> moved)
         {
-            List<Game> gone;
-            lock (App.Gate) gone = old.Values.Where(g => !now.ContainsKey(g.id) && App.Data.Worth(g)).ToList();
-            foreach (var g in now.Values.Where(g => !old.ContainsKey(g.id)).ToList())
+            List<Game> gone; string to;
+            lock (App.Gate) gone = old.Values.Where(g => !now.ContainsKey(g.id) && (missed.Contains(g) || App.Data.Worth(g))).ToList();
+            var fresh = now.Values.Where(g => !old.ContainsKey(g.id)).ToList();
+            foreach (var was in gone.ToList())
             {
-                string name = Path.GetFileName(g.path);
-                var was = gone.FirstOrDefault(o => o.size == g.size && Path.GetFileName(o.path).Equals(name, StringComparison.OrdinalIgnoreCase) && !File.Exists(Game.Disk(o.path)));
-                if (was == null) continue;
-                gone.Remove(was);
-                Inherit(was, g);
+                if (!moved.TryGetValue(was.id, out to)) continue;
+                var f = fresh.FirstOrDefault(g => g.size == was.size && g.path.Equals(to, StringComparison.OrdinalIgnoreCase));
+                if (f == null) continue;
+                Inherit(was, f); gone.Remove(was); fresh.Remove(f);
             }
+            foreach (var p in Lost.Moves(gone.Where(o => !File.Exists(Game.Disk(o.path))).ToList(), fresh)) { Inherit(p[0], p[1]); gone.Remove(p[0]); }
+            foreach (var g in gone.Where(missed.Contains).ToList()) { now[g.id] = g; gone.Remove(g); }
             return gone;
         }
 
@@ -128,7 +141,7 @@ namespace HexsLibrary
                     g.last = was.last; g.added = was.added; g.seconds = was.seconds; g.plays = was.plays;
                     g.status = was.status; g.statusSet = was.statusSet; g.rating = was.rating; g.edited = was.edited; g.links = was.links; g.manual = was.manual;
                     g.official = was.official; g.dev = was.dev; g.pub = was.pub; g.genre = was.genre; g.date = was.date; g.desc = was.desc; g.wiki = was.wiki; g.infoAt = was.infoAt;
-                    g.memos = was.memos; g.pics = was.pics; g.wish = was.wish; g.from = was.from; g.ran = was.ran;
+                    g.memos = was.memos; g.pics = was.pics; g.wish = was.wish; g.from = was.from; g.ran = was.ran; if (g.core == "") g.core = was.core;
                     g.review = was.review; g.reviewTitle = was.reviewTitle; g.reviewAt = was.reviewAt; g.aims = was.aims; g.backdrop = was.backdrop; g.clips = was.clips; g.clipsOff = was.clipsOff;
                     App.Data.Rename(was.id, g.id);
                     if (was.customTitle) { g.title = was.title; g.customTitle = true; }
@@ -181,6 +194,7 @@ namespace HexsLibrary
                 if (!g.customTitle) { g.title = title; Info.Name(g); }
                 g.region = Region(stem);
                 g.sys = sys.Id; g.sysName = sys.Name;
+                if (g.size != f.Length || g.mtime != 0 && g.mtime != f.LastWriteTimeUtc.Ticks) g.print = "";
                 g.size = f.Length; g.mtime = f.LastWriteTimeUtc.Ticks;
                 g.fromPlaylist = false;
             }
@@ -271,7 +285,9 @@ namespace HexsLibrary
                         g.region = Region(label == "" ? stem : label);
                         g.sys = sys == null ? "other" : sys.Id;
                         g.sysName = sys == null ? "Other" : sys.Name;
-                        g.size = new FileInfo(disk).Length;
+                        long now_ = new FileInfo(disk).Length;
+                        if (g.size != now_) g.print = "";
+                        g.size = now_;
                     }
                     now[id] = g;
                 }

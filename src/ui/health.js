@@ -7,13 +7,13 @@ const LEVEL={3:['Serious','Stops games from being played'],2:['Worth a look','So
 const KIND={missing:'Missing game files',folder:'Folders that can\'t be reached',damaged:'Damaged files',copy:'The same file twice',alike:'Several versions of one game',details:'Missing details',brokencover:'Broken covers',nocover:'Games without a cover',unchecked:'Covers that haven\'t been checked',wrongcover:'Covers that belong to another game',samecover:'Two games with one cover',shot:'Missing screenshots',ownpic:'Missing museum pictures',wishcover:'Missing wishlist covers',face:'Missing profile pictures',background:'Missing backgrounds',emugone:'Emulators that are gone',notit:'Unexpected programs',coregone:'Missing cores',old:'Newer versions',consolepick:'Choices that no longer work',gamepick:'Choices that no longer work',noemu:'Games without an emulator',format:'Formats the emulator doesn\'t open',fails:'Games known to stop working',closed:'Games that closed straight away',unlisted:'Games the store no longer lists',deadpage:'Store pages that are gone'};
 const FIX={look:'Look for it',pick:'Choose the file',folder:'Choose where it is now',again:'Look again',dropfolder:'Remove the folder',reveal:'Show file',info:'Look it up',cover:'Find a cover',page:'Choose a cover',shot:'Fetch it again',picdrop:'Take the frame down',wish:'Fetch the cover',clearlook:'Go on without it',emufind:'Find it for me',emupick:'Show me where it is',emudrop:'Disconnect',core:'Choose by console',default:'Choose automatically',unlink:'Take the link off',source:'Update the source'};
 let R=null,cat='',level='',open=new Set(),timer=0,asking=false,heard=null,hidden=false,doing='';
-const redraw=()=>{if(route().page=='health')$('dialog[open]')?dirty=true:draw(true)};
+const redraw=()=>{if(['health','files'].includes(route().page))$('dialog[open]')?dirty=true:draw(true)};
 async function load(){
   if(asking)return;asking=true;const r=await ask('health');asking=false;if(!r)return;
   take(r);if(r.running||r.busy)watch();
 }
 function take(r){const was=R;R=r;if(heard!=null&&r.saidNo!=heard&&r.said)say(r.said);heard=r.saidNo;if(!was||was.v!=r.v||was.busy!=r.busy||r.running)redraw()}
-function watch(){clearTimeout(timer);timer=setTimeout(()=>route().page=='health'||R?.running?load():0,900)}
+function watch(){clearTimeout(timer);timer=setTimeout(()=>['health','files'].includes(route().page)||R?.running?load():0,900)}
 const seen=()=>(R?.list||[]).filter(i=>hidden==R.quiet.includes(i.id));
 const count=l=>new Set(l.flatMap(i=>[i.game,...i.games]).filter(Boolean)).size;
 const tag=n=>`<span class="lvl l${n}">${LEVEL[n][0]}</span>`;
@@ -46,7 +46,6 @@ function page(){
 
 async function fix(i,how,x){
   doing=i.id+how;redraw();const r=await ask('healthfix',{id:i.id,how,...x});doing='';
-  if(r?.found){load();return pop('Found it',`<p>${esc(i.title)} seems to be here now:</p><p class="path">${esc(r.found)}</p><p class="soft">Its play time, rating and notes go with it. If the folder isn't one of your game folders yet, it is added.</p>`,'Use this file',async()=>{const k=await ask('healthfix',{id:i.id,how:'use',path:r.found});if(k?.say)setTimeout(()=>say(k.say),80);await api('state');load();return k})}
   if(r?.say)say(r.say);
   if(r&&!r.cancelled)await api('state');
   await load();if(r?.ok)watch();redraw();
@@ -59,6 +58,7 @@ return{pages:{health:page},
     hopen:b=>{open.has(b.dataset.kind)?open.delete(b.dataset.kind):open.add(b.dataset.kind);draw(true)},hquiets:()=>{hidden=!hidden;draw(true)},
     hquiet:async b=>{const r=await ask('healthquiet',{id:b.dataset.id,on:!!b.dataset.on});if(r){if(!r.quiet.length)hidden=false;take(r);draw(true)}},
     hfix:b=>{const i=R.list.find(x=>x.id==b.dataset.id),how=b.dataset.how;if(!i)return load();
+      if(how=='look'||how=='pick')return acts[how=='look'?'lostlook':'lostpick']({dataset:{id:i.game}});
       if(how=='reveal')return ask('reveal',{id:i.game});
       if(ASK[how])return pop(ASK[how][0],`<p><b>${esc(i.title)}</b></p><p>${ASK[how][1]}</p>`,ASK[how][2],async()=>{setTimeout(()=>fix(i,how),30);return true});
       if(i.own&&(how=='cover'||how=='wish'))return pop('Replace the cover you chose?',`<p>You picked the cover of ${esc(i.title)} yourself. The one from the collection takes its place if there is one that is certainly right.</p>`,'Replace it',async()=>{setTimeout(()=>fix(i,how,{yes:true}),30);return true});
@@ -66,6 +66,6 @@ return{pages:{health:page},
     hhide:b=>{const i=R.list.find(x=>x.id==b.dataset.id),g=byId(b.dataset.game);if(!i||!g)return load();pop('Take it off the shelf?',`<p class="path">${esc(g.path)}</p><p>Only this entry is hidden${g.seconds>=30?', with the '+hours(g.seconds)+' you played':''}. The file stays where it is, and the Hidden filter in your library brings it back.</p>`,'Take it off',async()=>{setTimeout(()=>fix(i,'hide',{ids:[g.id]}),30);return true})},
     hmany:async b=>{const ids=R.list.filter(i=>i.kind==b.dataset.kind&&!i.own&&!R.quiet.includes(i.id)).map(i=>i.game).filter(Boolean),r=await ask('healthfix',{how:b.dataset.how,ids});if(r){say(b.dataset.how=='info'?'Looking them up. You can carry on meanwhile.':'Looking for covers. You can carry on meanwhile.');await api('state');watch()}},
   },
-  leave:()=>{},change:t=>{const k=t.dataset.h;if(!k)return;if(k=='cat')cat=t.value;else level=t.value;draw(true)}};
+  state:()=>R,load,change:t=>{const k=t.dataset.h;if(!k)return;if(k=='cat')cat=t.value;else level=t.value;draw(true)}};
 })();
 document.addEventListener('change',e=>HEALTH.change(e.target));

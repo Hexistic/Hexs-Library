@@ -111,7 +111,7 @@ namespace HexsLibrary
                         }
                     }
                 }
-                finally { lock (gate) { running = false; what = ""; v++; } Keep(); }
+                finally { lock (gate) { running = false; what = ""; v++; } Keep(); App.Save(); }
             }) { IsBackground = true }.Start();
         }
         public static void Stop() { stop = true; }
@@ -130,7 +130,7 @@ namespace HexsLibrary
         }
 
         /// Looks again at what was just repaired, and replaces what the report said about it.
-        static void Again(string c, ICollection<string> games)
+        public static void Again(string c, ICollection<string> games)
         {
             var l = new List<Issue>(); string note = "";
             One(c, l, games, ref note);
@@ -181,8 +181,8 @@ namespace HexsLibrary
                 if (root(g) != null) continue; // its folder is reported once, not each game in it
                 string f = Disk(g), bad;
                 Issue i = null;
-                if (!File.Exists(f)) i = Add(l, "files", "missing", 3, g.id, Named(g), "Its file is no longer where it was.", "I can look for it in the usual places, or you can show me where it is. Its play time, rating and notes are safe.", "look", "pick");
-                else if ((bad = Broken(g, f)) != null) i = Add(l, "files", "damaged", 3, g.id, Named(g), bad, g.from != "" ? "Move the damaged file somewhere else, then download the game again from its Game Store page." : "Replace the file with a good copy of your own. I leave the damaged one where it is.", "reveal");
+                if (!File.Exists(f)) i = Add(l, "files", "missing", 3, g.id, Named(g), g.lost == "drive" ? "The drive it is on isn't connected." : "Its file is no longer where it was.", "I can look for it in the usual places, or you can show me where it is. Its play time, rating and notes are safe.", "look", "pick");
+                else if (Told(g, bad = Broken(g, f)) != null) i = Add(l, "files", "damaged", 3, g.id, Named(g), bad, g.from != "" ? "Move the damaged file somewhere else, then download the game again from its Game Store page." : "Replace the file with a good copy of your own. I leave the damaged one where it is.", "reveal");
                 if (i != null) { i.game = g.id; i.path = f; i.link = g.from != "" ? "storegame/" + Uri.EscapeDataString(g.from) : ""; }
             }
             foreach (var g in past)
@@ -211,10 +211,11 @@ namespace HexsLibrary
             }
             return n + (only == null ? folders.Count : 0);
         }
+        static string Told(Game g, string bad) { Lost.Checked(g, bad); return bad; } // its card and page say it as well
         static string Count(int n, string one) { return n.ToString("N0") + " " + one + (n == 1 ? "" : "s"); }
 
         /// What is wrong with a game's file, as far as that can be told for certain; null when nothing is.
-        static string Broken(Game g, string path)
+        public static string Broken(Game g, string path)
         {
             try
             {
@@ -577,19 +578,12 @@ namespace HexsLibrary
             {
                 if (how == "info" || how == "covers") { Many(how, ids); return new { ok = true }; }
                 var i = Find(id);
-                if (!i.fixes.Contains(how) && how != "use") throw new UserError("Unknown request.");
+                if (!i.fixes.Contains(how)) throw new UserError("Unknown request.");
                 switch (how)
                 {
-                    case "look":
-                        {
-                            string at = Look(Of(i));
-                            if (at == null) throw new UserError("It isn't in your game folders, Downloads, Desktop or Documents. If you know where it is, choose the file yourself.");
-                            return new { found = at };
-                        }
-                    case "pick": case "use": return Relink(i, path);
-                    case "folder": return Moved(i, path);
+                    case "folder": return string.IsNullOrEmpty(path) ? (object)new { cancelled = true } : new { say = Lost.Folder(i.path, path) };
                     case "again": App.Background("Checking your shelves", () => { Scanner.Refresh(); Again("files", null); }); return new { ok = true };
-                    case "dropfolder": lock (App.Gate) App.Data.folders.RemoveAll(f => f == i.path); App.Save(); App.Background("Tidying the shelves", () => { Scanner.Refresh(); Again("files", null); }); return new { ok = true };
+                    case "dropfolder": Lost.Leave(i.path); App.Save(); App.Background("Tidying the shelves", () => { Scanner.Refresh(); Again("files", null); }); return new { ok = true };
                     case "hide":
                         foreach (var g in Shelf(ids.Where(i.games.Contains).ToList())) lock (App.Gate) g.hidden = true;
                         App.Save(); Again("files", i.games); return new { say = "Taken off the shelf. The files are still where they were." };
@@ -693,75 +687,6 @@ namespace HexsLibrary
             return g.from != "" && (g.shot > 0 || g.titleShot > 0) ? "The picture is back." : "Looking for it in the collection.";
         }
 
-        // ---------- files that went missing ----------
-
-        /// Searches the likely places for a file with the same name and size.
-        static string Look(Game g)
-        {
-            string was = Disk(g), name = Path.GetFileName(was); var clock = Stopwatch.StartNew();
-            List<string> folders; lock (App.Gate) folders = App.Data.folders.ToList();
-            Func<string, bool> fits = f => { try { return new FileInfo(f).Length == g.size && !f.Equals(was, StringComparison.OrdinalIgnoreCase); } catch (IOException) { return false; } };
-            if (was.Length > 3 && was[1] == ':') // a drive that has another letter now
-                foreach (var d in DriveInfo.GetDrives().Where(d => d.IsReady)) { string f = d.RootDirectory.FullName + was.Substring(3); if (File.Exists(f) && fits(f)) return f; }
-            Func<Environment.SpecialFolder, string> sf = Environment.GetFolderPath; string home = sf(Environment.SpecialFolder.UserProfile);
-            var roots = folders.Concat(folders.Select(Path.GetDirectoryName)).Concat(new[] { Path.GetDirectoryName(was), Center.Place("games"), Path.Combine(home, "Downloads"), sf(Environment.SpecialFolder.Desktop), sf(Environment.SpecialFolder.MyDocuments) }).Where(d => !string.IsNullOrEmpty(d) && Directory.Exists(d)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase); string other = null;
-            var queue = new Queue<KeyValuePair<string, int>>(roots.Select(r => new KeyValuePair<string, int>(r, 0)));
-            while (queue.Count > 0 && clock.Elapsed.TotalSeconds < 20)
-            {
-                var at = queue.Dequeue(); if (!seen.Add(at.Key)) continue;
-                string f = Path.Combine(at.Key, name);
-                if (File.Exists(f) && fits(f)) return f;
-                if (other == null && g.size > 1024) // renamed, but still the only file of exactly this size and kind
-                    try { other = Directory.GetFiles(at.Key, "*" + Path.GetExtension(name)).FirstOrDefault(x => fits(x) && Unclaimed(x)); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-                if (at.Value < 5) foreach (var sub in Scanner.SubFolders(at.Key)) queue.Enqueue(new KeyValuePair<string, int>(sub, at.Value + 1));
-            }
-            return other;
-        }
-        /// Nothing in the library with a history of its own uses this file.
-        static bool Unclaimed(string f) { string id = App.Hash(f.ToLowerInvariant()); lock (App.Gate) return !App.Data.games.Any(x => x.id == id && App.Data.Worth(x)); }
-
-        /// Gives a game's play time, rating, notes and pictures to the file it is in now.
-        static object Relink(Issue i, string file)
-        {
-            if (string.IsNullOrEmpty(file)) return new { cancelled = true };
-            var was = Of(i); file = Path.GetFullPath(file);
-            if (!File.Exists(file)) throw new UserError("That file isn't there any more.");
-            if (File.Exists(Disk(was))) throw new UserError("Its own file is back, so there is nothing to mend. Rescan the library.");
-            if (!Unclaimed(file)) throw new UserError("That file is already in your library with play time or notes of its own. Choose another.");
-            string dir = Path.GetDirectoryName(file); bool added = false;
-            lock (App.Gate) if (!App.Data.folders.Any(f => Os.Under(Os.In(dir), f))) added = true;
-            if (added) App.AddFolder(dir);
-            Scanner.Scan();
-            string id = App.Hash(file.ToLowerInvariant()); Game now;
-            lock (App.Gate) now = App.Data.games.FirstOrDefault(g => g.id == id);
-            if (now == null || now.sys != was.sys)
-            {
-                if (added) { lock (App.Gate) App.Data.folders.RemoveAll(f => f.Equals(Os.Bare(dir), StringComparison.OrdinalIgnoreCase)); Scanner.Scan(); }
-                App.Save();
-                throw new UserError(now == null ? "That file isn't a game I know how to play, so nothing was changed." : "That file is a " + now.sysName + " game, and " + was.title + " is for " + was.sysName + ". Nothing was changed.");
-            }
-            lock (App.Gate)
-                if (App.Data.past.Remove(was)) Scanner.Inherit(was, now); // otherwise the scan already recognised it
-            App.Save(); Again("files", new[] { was.id, id });
-            App.Background("Checking your shelves", Scanner.Refresh);
-            return new { say = now.title + " is back, with everything you had for it." };
-        }
-
-        /// A whole game folder that is somewhere else now.
-        static object Moved(Issue i, string to)
-        {
-            if (string.IsNullOrEmpty(to)) return new { cancelled = true };
-            if (!Directory.Exists(to)) throw new UserError("That folder doesn't exist.");
-            List<Game> were; lock (App.Gate) were = App.Data.games.Where(g => i.games.Contains(g.id)).ToList();
-            lock (App.Gate) App.Data.folders.RemoveAll(f => f == i.path);
-            App.AddFolder(to); Scanner.Scan(); App.Save();
-            int back; lock (App.Gate) back = were.Count(w => App.Data.games.Any(g => g.size == w.size && Path.GetFileName(g.path).Equals(Path.GetFileName(w.path), StringComparison.OrdinalIgnoreCase)));
-            Again("files", null);
-            App.Background("Checking your shelves", Scanner.Refresh);
-            return new { say = were.Count == 0 ? "The folder is connected again." : back == 1 && were.Count == 1 ? "Its game was found, with its play time and notes." : back == were.Count ? "All " + Count(back, "game") + " found, with their play time and notes." : back + " of " + Count(were.Count, "game") + " found there. The others are remembered in case they turn up." };
-        }
-
         static object Connect(Issue i, string exe)
         {
             if (!File.Exists(exe) || !Os.IsProgram(exe)) throw new UserError("That isn't a program file.");
@@ -786,7 +711,6 @@ namespace HexsLibrary
                 case "healthfix":
                     {
                         string how = Str(a, "how") ?? "", path = Str(a, "path");
-                        if (path == null && how == "pick") path = PickFile("Find the game's file", "Any file|*.*");
                         if (path == null && how == "folder") path = PickFolder("Choose where these games are now");
                         if (path == null && how == "emupick") path = PickFile("Show me the emulator's program", Os.Programs);
                         return Health.Fix(Str(a, "id") ?? "", how, path, Str(a, "yes") == "True", Strings(a, "ids"));

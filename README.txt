@@ -1,4 +1,4 @@
-HEX'S LIBRARY 3.2
+HEX'S LIBRARY 3.3
 One place for all your emulator games.
 
 STARTING
@@ -108,6 +108,15 @@ LIBRARY HEALTH
   part. A scan changes nothing. You choose each repair, and it asks before replacing a cover
   you picked yourself. Game files are never deleted. "Ignore" hides something you don't mind.
 
+MISSING GAME FILES
+  When a game's file is moved, renamed, deleted or can't be opened, its card says so and the
+  game stays in your library with everything you have for it. "Game Files" lists them all.
+  A file that was renamed or moved inside your game folders is found again by its contents.
+  "Look for the file" searches a folder you choose. A file is only connected by itself when
+  it is certainly the same one; otherwise you are asked, also when several would fit.
+  A game on a drive that isn't plugged in is shown as that, and comes back with the drive.
+  Nothing is deleted, moved or overwritten, and no game is taken off the shelf unless you do it.
+
 PLAY TIME
   Counted from when a game starts until its emulator closes, even if the library is
   closed in between. A paused game still counts. Runs under 5 seconds don't.
@@ -171,6 +180,26 @@ THE GAMING MUSEUM
   "Your corner" on each page holds your memories, notes, favorite facts and pictures.
   They stay on your PC, apart from the history. Your pictures get the adult-content check.
 
+SECRETS AND EASTER EGGS
+  An encyclopedia of hidden characters, secret levels, endings, developer jokes, glitches and
+  more. Every entry names the pages it was checked against, in words of our own. Well-known
+  rumors that turned out to be false are in it too, and are clearly marked "Not true".
+  Search by game, secret, console, category, developer or publisher. The pages of your games
+  show what is known about them. It covers well-known games, so many have no entry yet.
+  Big surprises stay covered until you press "Show it". Mark entries as discovered or as ones
+  you want to find; that is kept for your profile only and never leaves the PC.
+  "Best-known games first" goes by how many languages of Wikipedia have an article about the
+  game. Rarity is only shown when a source gives a number.
+
+HANDHELD MODE
+  A large, simple layout for small screens and controllers, with the same games and data.
+  Open it with "Handheld Mode" at the bottom of the menu or Ctrl+Shift+H, which also closes
+  it. Its menu can make the library open in it, go full screen, and set the text size.
+  Controller: the left stick or the D-pad moves, A selects, B goes back, X plays, Y marks a
+  favorite, LB and RB change the section, LT and RT the console or game. "Controller buttons"
+  changes any of them. "Performance" is set to Light, which draws no background, to spare the
+  battery.
+
 GAME ROULETTE
   Open "Roulette" in the menu and press Spin. Every game that fits your filters has the
   same chance. The wheel shows up to 14 games at a time, but any that fit can come up.
@@ -191,8 +220,9 @@ PROFILES
   Several people can share one library. Click your name at the top right, then "Switch
   profile" to add one or change over. The games, covers, emulators and music files are
   shared. Play time, statuses, ratings, reviews, notes, goals, collections, wishlist,
-  suggestions, playlists, activity, achievements, looks, showcase, game page layout and
-  favorite characters belong to each profile. Close any running game before switching.
+  suggestions, playlists, activity, achievements, looks, backgrounds, showcase, game page
+  layout, favorite characters, marked secrets and Handheld Mode settings belong to each
+  profile. Close any running game before switching.
   Profiles have no passwords, so anyone using this PC can open any of them.
 
 ACHIEVEMENTS
@@ -240,6 +270,11 @@ MAKING IT YOURS
   Those pictures, and covers you add yourself, are checked for adult content on your
   PC and are never uploaded. The check is good but not perfect: it can miss things,
   or refuse a harmless picture. Your original files are never changed.
+  "Backgrounds" in Settings has moving ones, some with a console's look. Pick one to try it
+  and press "Use it" to keep it. You can set speed, opacity, blur and position, choose one for
+  each console, or add your own GIF or WebM of up to 80 MB. They rest while a game is running
+  or the window is out of sight, and hold still if you switch movement off. Your own picture
+  and color are still there.
   Under "Showcase" you choose what your profile shows: which parts, in which order, how wide,
   how many games in each, and which games to feature. "Reset" goes back to the usual page.
   See LICENSES.txt for the software it uses.

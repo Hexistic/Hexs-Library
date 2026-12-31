@@ -71,9 +71,9 @@ namespace HexsLibrary
                     playing = Play.Now(), dl = Downloads.Summary(), up = Updates.State(false),
                     Data.me, people = Data.people.Select(p => new { p.id, name = p.id == Data.me ? Data.name : p.name, meV = p.id == Data.me ? Data.meV : p.meV, accent = p.id == Data.me ? Data.accent : p.accent }).ToArray(),
                     Data.feedV, Data.musicV, tracks = Data.tracks.Count, fresh = Data.won.Where(w => !w.seen).Select(w => w.id).ToArray(),
-                    Data.fullscreen, Data.storeKnown, Data.autoArt, Data.autoInfo, Data.histV, Data.visits, Data.shows, Data.passed, Data.page, Data.castFavs, Data.castSets, Data.castNotes, Data.castSeen, Data.cast, Data.castFound, Data.castArt,
-                    look = new { Data.name, Data.meV, Data.theme, Data.accent, Data.bgColor, Data.bgV, Data.bgOn, Data.bgBright, Data.bgBlur, Data.bgOpacity },
-                    folders = Data.folders.Select(f => new { path = f, missing = !Directory.Exists(f) }).ToArray(),
+                    Data.fullscreen, Data.storeKnown, Data.autoArt, Data.autoInfo, Data.histV, Data.visits, Data.shows, Data.passed, Data.page, Data.secrets, Data.secretsOpen, Data.castFavs, Data.castSets, Data.castNotes, Data.castSeen, Data.cast, Data.castFound, Data.castArt,
+                    look = new { Data.name, Data.meV, Data.theme, Data.accent, Data.bgColor, Data.bgV, Data.bgOn, Data.bgBright, Data.bgBlur, Data.bgOpacity, Data.scene, Data.hand },
+                    folders = Data.folders.Select(f => new { path = f, missing = !Directory.Exists(f) }).ToArray(), filesAt = Lost.At,
                     systems = Systems.All.Select(s => new { id = s.Id, name = s.Name }).ToArray(),
                     Data.sysEmu, Data.wheel, seen = Picked, Data.wishCats, Data.wishMoved, wishes = WishState(),
                     collections = Data.collections.Select(c => new { c.id, c.name, c.made, c.games }).ToArray(),
@@ -88,7 +88,8 @@ namespace HexsLibrary
                         own = x.g.emu,
                         emu = Emulators.Pick(x.g, x.can, setups),
                         x.can, runs = Shop.Runs(x.g), fails = x.can.Length > 0 && Shop.Fails(x.g, setups.First(s => s.id == Emulators.Pick(x.g, x.can, setups)).kind),
-                        need = Emulators.Need(x.g, x.can, setups)
+                        need = Lost.Need(x.g) ?? Emulators.Need(x.g, x.can, setups),
+                        x.g.lost, x.g.lostAt, x.g.lostWhy, lostIn = Lost.Place(x.g)
                     }).ToArray()
                 };
             }
@@ -229,7 +230,7 @@ namespace HexsLibrary
                         return State();
                     }
                 case "removefolder":
-                    lock (Gate) Data.folders.Remove(Str(a, "path"));
+                    Lost.Leave(Str(a, "path"));
                     Save();
                     Background("Tidying the shelves", Scanner.Refresh);
                     return State();
@@ -334,6 +335,7 @@ namespace HexsLibrary
                             Data.name = Data.people.Count > 1 ? NewName(Str(a, "name"), Data.me) : Cut(Str(a, "name"), 24);
                             Data.bgBright = Num(a, "bgBright", 10, 100); Data.bgBlur = Num(a, "bgBlur", 0, 40); Data.bgOpacity = Num(a, "bgOpacity", 10, 100);
                             Data.bgOn = Str(a, "bgOn") == "True" && Data.bgV > 0;
+                            if (Str(a, "scene") == "off") Data.scene.kind = ""; // a picture was asked for instead
                             SaveShows(a);
                         }
                         Save();
@@ -530,7 +532,7 @@ namespace HexsLibrary
                     MakeShortcut();
                     return State();
             }
-            object more = MuseumApi(name, a) ?? RouletteApi(name, a) ?? WishApi(name, a) ?? PeopleApi(name, a) ?? PersonalApi(name, a) ?? CastApi(name, a) ?? MediaApi(name, a) ?? HealthApi(name, a) ?? MusicApi(name, a) ?? CenterApi(name, a) ?? ShopApi(name, a) ?? (name == "news" ? News.Read(Str(a, "again") == "True") : null);
+            object more = MuseumApi(name, a) ?? RouletteApi(name, a) ?? WishApi(name, a) ?? PeopleApi(name, a) ?? PersonalApi(name, a) ?? CastApi(name, a) ?? MediaApi(name, a) ?? LostApi(name, a) ?? SceneApi(name, a) ?? HandApi(name, a) ?? SecretApi(name, a) ?? HealthApi(name, a) ?? MusicApi(name, a) ?? CenterApi(name, a) ?? ShopApi(name, a) ?? (name == "news" ? News.Read(Str(a, "again") == "True") : null);
             if (more != null) return more;
             throw new UserError("Unknown request.");
         }
@@ -616,7 +618,12 @@ namespace HexsLibrary
         static void Launch(Game g)
         {
             string file = Game.Disk(g.path);
-            if (!File.Exists(file)) throw new UserError("The game file has been moved or deleted. Rescan the library if you moved it.");
+            if (!File.Exists(file))
+            {
+                List<string> folders; lock (Gate) folders = Data.folders.ToList();
+                bool changed; Lost.Mark(new[] { g }, folders.Where(f => !Directory.Exists(f)).ToList(), out changed); if (changed) Save();
+                throw new UserError(Lost.Need(g)[1]);
+            }
             if (g.path.Contains("\"")) throw new UserError("This file name can't be opened safely.");
             var s = Emulators.Setup(Emulators.Pick(g));
             if (s == null)
@@ -641,11 +648,11 @@ namespace HexsLibrary
         public static void Pairs(out List<string[]> same, out List<string[]> alike)
         {
             List<Game> all;
-            lock (App.Gate) all = App.Data.games.Where(g => !g.hidden).ToList();
+            lock (App.Gate) all = App.Data.games.Where(g => !g.hidden && (g.lost == "" || g.lost == "damaged")).ToList();
             same = new List<string[]>();
             var taken = new HashSet<string>();
             foreach (var size in all.Where(g => g.size > 0 && !Game.Packed(g.path) && !g.path.EndsWith(".m3u", StringComparison.OrdinalIgnoreCase) && !g.path.EndsWith(".cue", StringComparison.OrdinalIgnoreCase)).GroupBy(g => g.size).Where(x => x.Count() > 1))
-                foreach (var twin in size.GroupBy(g => Print(g.path)).Where(x => x.Key != "" && x.Count() > 1))
+                foreach (var twin in size.GroupBy(g => Lost.Print(g.path)).Where(x => x.Key != "" && x.Count() > 1))
                 {
                     same.Add(twin.Select(g => g.id).ToArray());
                     foreach (var g in twin.Skip(1)) taken.Add(g.id);
@@ -654,30 +661,6 @@ namespace HexsLibrary
             Func<Game, bool> disc = g => Regex.IsMatch(Path.GetFileName(g.path), @"\((Disc|Disk|CD|Side) ?\w+", RegexOptions.IgnoreCase);
             alike = all.Where(g => !taken.Contains(g.id) && !disc(g)).GroupBy(g => g.sys + "|" + Scanner.Words(g.title)).Where(x => x.Count() > 1 && !x.Key.EndsWith("|"))
                 .Select(x => x.Select(g => g.id).ToArray()).ToList();
-        }
-
-        /// A fingerprint of the file: all of a small one, or the start, middle and end of a large one.
-        static string Print(string path)
-        {
-            try
-            {
-                using (var s = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-                using (var sha = SHA1.Create())
-                {
-                    if (s.Length <= 8 << 20) return BitConverter.ToString(sha.ComputeHash(s));
-                    const int part = 1 << 20;
-                    var b = new byte[part * 3];
-                    for (int i = 0; i < 3; i++)
-                    {
-                        s.Position = i * ((s.Length - part) / 2);
-                        int n = 0, r;
-                        while (n < part && (r = s.Read(b, i * part + n, part - n)) > 0) n += r;
-                    }
-                    return BitConverter.ToString(sha.ComputeHash(b));
-                }
-            }
-            catch (IOException) { return ""; }
-            catch (UnauthorizedAccessException) { return ""; }
         }
     }
 }

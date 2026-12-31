@@ -37,7 +37,7 @@ namespace HexsLibrary
 
         const int AtOnce = 3, FromOne = 2;       // no more than two from the same place, so that a slow one never holds up the rest
         const long Largest = 4L << 30;
-        public const string Agent = "HexsLibrary/3.2";
+        public const string Agent = "HexsLibrary/3.3";
 
         static readonly object gate = new object(); // never take App.Gate while holding this
         static List<Job> jobs = new List<Job>();
