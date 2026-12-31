@@ -9,7 +9,7 @@ const mark=g=>g.lost?`<span class="adrift ${g.lost}" title="${WHY[g.lost][0]}">$
 const why=g=>g.lost=='damaged'&&g.lostWhy?g.lostWhy:WHY[g.lost][1];
 
 // ---------- finding a file again ----------
-const done=async r=>{if(r?.say)setTimeout(()=>say(r.say),80);past=null;await api('state');if(HEALTH.state())HEALTH.load();if(r?.id&&route().page=='game'&&route().id!=r.id)location.replace('#/game/'+r.id);else if(route().page=='hand'&&r?.id)HAND.moved(r.id);else draw(true)};
+const done=async r=>{if(r?.say)setTimeout(()=>say(r.say),80);past=null;await api('state');if(HEALTH.state())HEALTH.load();if(r?.id&&route().page=='game'&&route().id!=r.id)location.replace('#/game/'+r.id);else if(route().page=='hand'&&r?.id)HAND.moved(r.id);else if(BIG.own()&&r?.id)BIG.moved(r.id);else draw(true)};
 /// Hands the game over to a file. When there is doubt about it, the library says so and the person decides.
 async function use(id,path,yes){
   const r=await ask('lostuse',{id,...path!=null?{path}:{},...yes?{yes:true}:{}});if(!r||r.cancelled)return r;

@@ -8,6 +8,8 @@ Hex's Library is a launcher for Windows, with a Linux version in beta, that find
 
 - **Cinematic home and game pages** with large backgrounds, a screenshot gallery, trailers, related games and sections you can rearrange
 - **Updates itself:** tells you when there's a new version, checks it against its published checksum, and goes back to the old one if the new one doesn't start. You decide when
+- **Big Screen Mode:** your library on a TV, steered from the couch with a PlayStation or Xbox controller, with its own keyboard on the screen
+- **Controllers:** button layouts of your own, hints that match the controller in your hands, a button test, battery and connection
 - **Handheld Mode:** a large, simple layout for small screens and controllers, with buttons you can change
 - **Secrets & Easter Eggs:** hidden characters, secret levels, endings and famous rumors from well-known games, each with its sources and with spoilers covered
 - **Animated backgrounds:** 18 to pick from, one for each console if you like, or your own GIF or WebM

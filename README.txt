@@ -1,4 +1,4 @@
-HEX'S LIBRARY 3.3
+HEX'S LIBRARY 3.4
 One place for all your emulator games.
 
 STARTING
@@ -191,6 +191,43 @@ SECRETS AND EASTER EGGS
   "Best-known games first" goes by how many languages of Wikipedia have an article about the
   game. Rarity is only shown when a source gives a number.
 
+BIG SCREEN MODE
+  Your library on a TV, steered with a controller from the couch. Open it with "Big Screen
+  Mode" at the bottom of the menu, with Ctrl+Shift+B, or by holding the Options or Menu
+  button on a controller. The same three close it again, and the normal library is as it was.
+  The first page has a row each for the games you are playing, the newest ones, favorites,
+  consoles, collections, the Game Store and your wishlist. "More" holds everything else the
+  library can do. Hold the select button on a game to rate it, mark it or collect it.
+  Text is written with a keyboard on the screen. Only the windows for choosing a file or
+  folder, which belong to your system, still need a mouse.
+  When a game starts, the library waits behind it and ignores the controller. Close the game
+  and you are back where you were.
+  "Settings" there sets the size, text, room at the edges of the screen, movement and
+  background, and whether the library opens in this mode. Choose less movement on a slow PC.
+
+CONTROLLERS
+  PlayStation, Xbox and most other controllers work as soon as they are connected, by cable
+  or wirelessly. The hints on screen follow the controller you are holding.
+                       PlayStation       Xbox
+    Move               D-pad, left stick D-pad, left stick
+    Scroll             right stick       right stick
+    Select             Cross             A
+    Back               Circle            B
+    Play               Square            X
+    Favorite           Triangle          Y
+    Change section     L1, R1            LB, RB
+    Console or game    L2, R2            LT, RT
+    Search             Create            View
+    Menu               Options           Menu
+    First page         PS                Xbox (Windows often keeps this one for itself)
+  Settings, then Controllers, shows what is connected and how full it is, and has a test for
+  every button. There you can also change what each button does, save several layouts, choose
+  a preferred controller, ignore one, and set the stick, speed and vibration.
+  On Windows, a DualSense connected by cable can also show your accent color and give L2 and
+  R2 some resistance. Over Bluetooth that would stop some games from reading the controller,
+  so it is left alone there, and its battery may not be shown.
+  Who is player one or two is chosen in each emulator. The library never changes that.
+
 HANDHELD MODE
   A large, simple layout for small screens and controllers, with the same games and data.
   Open it with "Handheld Mode" at the bottom of the menu or Ctrl+Shift+H, which also closes
@@ -221,7 +258,7 @@ PROFILES
   profile" to add one or change over. The games, covers, emulators and music files are
   shared. Play time, statuses, ratings, reviews, notes, goals, collections, wishlist,
   suggestions, playlists, activity, achievements, looks, backgrounds, showcase, game page
-  layout, favorite characters, marked secrets and Handheld Mode settings belong to each
+  layout, favorite characters, marked secrets, controllers and screen modes belong to each
   profile. Close any running game before switching.
   Profiles have no passwords, so anyone using this PC can open any of them.
 

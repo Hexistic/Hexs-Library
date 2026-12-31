@@ -88,7 +88,7 @@ async function api(name,body){
   if(sample&&!READS.includes(name)){say('These are sample games. Connect an emulator to use your own.');return}
   const poll=name=='state',r=await ask(name,poll?{have:S?.print}:body);
   if(!r||!r.games)return r;
-  const was=S;S=r;if(!was)HAND.first();
+  const was=S;S=r;if(!was){HAND.first();BIG.first();PADS.begin()}
   if(!sample&&r.histV!=H.v)H=await ask('history')||H;
   if(poll&&was&&typing())dirty=true;else draw(!!was);
   if(was&&r.launchNoteAt!=was.launchNoteAt)say(r.launchNote);
@@ -202,7 +202,7 @@ function heat(ses,weeks=26){
 
 // ---------- pages ----------
 const route=()=>{const p=location.hash.replace(/^#\/?/,'').split('/');const d=s=>{try{return decodeURIComponent(s||'')}catch{return s}};return{page:p[0]||'home',id:p[1]||'',id2:d(p[2])}};
-const PAGES={home,library,game:CINEMA.page,...CAST.pages,collections:collectionsPage,collection:collectionPage,stats,history:historyPage,profile,emulators,duplicates,roulette:ROULETTE.page,...WISHLIST.pages,...MUSEUM.pages,...PEOPLE.pages,compare:COMPARE.page,soundtracks:MUSIC.page,news:NEWS.page,store:STORE.page,storegame:STORE.one,sources:STORE.sources,emulator:CENTER.single,downloads:DOWNLOADS.page,...AIMS.pages,...HEALTH.pages,...FILES.pages,...FORYOU.pages,settings:SETTINGS.page,backgrounds:SCENES.page,hand:HAND.page,...SECRETS.pages};
+const PAGES={home,library,game:CINEMA.page,...CAST.pages,collections:collectionsPage,collection:collectionPage,stats,history:historyPage,profile,emulators,duplicates,roulette:ROULETTE.page,...WISHLIST.pages,...MUSEUM.pages,...PEOPLE.pages,compare:COMPARE.page,soundtracks:MUSIC.page,news:NEWS.page,store:STORE.page,storegame:STORE.one,sources:STORE.sources,emulator:CENTER.single,downloads:DOWNLOADS.page,...AIMS.pages,...HEALTH.pages,...FILES.pages,...FORYOU.pages,settings:SETTINGS.page,backgrounds:SCENES.page,hand:HAND.page,big:BIG.page,controllers:PADS.page,...SECRETS.pages};
 const TITLES=KIT.titles;
 function draw(still){
   dirty=false;
@@ -218,10 +218,10 @@ function draw(still){
   $('#back').hidden=r.page=='home';
   const m=$('#main');m.classList.toggle('still',!!still);
   m.innerHTML=(PAGES[r.page]||home)(r.id);
-  document.title=(MUSEUM.mine(r.page)?MUSEUM.title():r.page=='game'&&byId(r.id)?.title||r.page=='wish'&&WISHLIST.title(r.id)||r.page=='emulator'&&CENTER.title(r.id)||r.page=='storegame'&&STORE.title(r.id)||CAST.title(r)||SECRETS.title(r)||TITLES[r.page]||({profile:'Profile',duplicates:'Duplicates',activity:'Activity',compare:'Compare games',backgrounds:'Backgrounds',hand:'Handheld Mode',sources:'Sources',collection:collected(r.id)?.name}[r.page]||'Library'))+" - Hex's Library";
+  document.title=(MUSEUM.mine(r.page)?MUSEUM.title():r.page=='game'&&byId(r.id)?.title||r.page=='wish'&&WISHLIST.title(r.id)||r.page=='emulator'&&CENTER.title(r.id)||r.page=='storegame'&&STORE.title(r.id)||CAST.title(r)||SECRETS.title(r)||TITLES[r.page]||({profile:'Profile',duplicates:'Duplicates',activity:'Activity',compare:'Compare games',backgrounds:'Backgrounds',hand:'Handheld Mode',big:'Big Screen Mode',controllers:'Controllers',sources:'Sources',collection:collected(r.id)?.name}[r.page]||'Library'))+" - Hex's Library";
   if(key)$(`[data-k="${CSS.escape(key)}"]`)?.focus({preventScroll:true});
-  if(!still)KIT.seen();KIT.ends();MUSEUM.after();ROULETTE.after();MUSIC.after();DOWNLOADS.top();STORE.greet();FORYOU.after();CINEMA.after();CAST.after();SECRETS.after();HAND.after();
-  if(r.page=='hand'){if(r.id=='game')about(r.id2)}else if(r.page=='game'||r.page=='home')about(r.page=='game'?r.id:$('[data-about]')?.dataset.about);
+  if(!still)KIT.seen();KIT.ends();MUSEUM.after();ROULETTE.after();MUSIC.after();DOWNLOADS.top();STORE.greet();FORYOU.after();CINEMA.after();CAST.after();SECRETS.after();HAND.after();BIG.after();PADS.leave();
+  if(r.page=='hand'||r.page=='big'){if(r.id=='game')about(r.id2)}else if(r.page=='game'||r.page=='home')about(r.page=='game'?r.id:$('[data-about]')?.dataset.about);
 }
 // Descriptions are fetched when needed, so a big library stays quick.
 async function about(id){
@@ -452,9 +452,9 @@ async function setCover(how,x){const g=covered(),r=await api('setcover',{id:g.id
 
 const here=()=>route().id,edit=body=>api('game',{id:here(),...body});
 
-const acts={...MUSEUM.acts,...ROULETTE.acts,...WISHLIST.acts,...PEOPLE.acts,...COMPARE.acts,...MUSIC.acts,...NEWS.acts,...DOWNLOADS.acts,...CENTER.acts,...STORE.acts,...AIMS.acts,...HEALTH.acts,...FILES.acts,...SCENES.acts,...HAND.acts,...SECRETS.acts,...FORYOU.acts,...SHOWCASE.acts,...CINEMA.acts,...CAST.acts,...KIT.acts,...SETTINGS.acts,
+const acts={...MUSEUM.acts,...ROULETTE.acts,...WISHLIST.acts,...PEOPLE.acts,...COMPARE.acts,...MUSIC.acts,...NEWS.acts,...DOWNLOADS.acts,...CENTER.acts,...STORE.acts,...AIMS.acts,...HEALTH.acts,...FILES.acts,...SCENES.acts,...HAND.acts,...PADS.acts,...BIG.acts,...SECRETS.acts,...FORYOU.acts,...SHOWCASE.acts,...CINEMA.acts,...CAST.acts,...KIT.acts,...SETTINGS.acts,
   back:()=>history.length>1?history.back():location.hash='#/',
-  launch:async b=>{const g=byId(b.dataset.id);await saveMemo();if(await api('launch',{id:g.id})){MUSIC.pause();say('Starting '+g.title)}},
+  launch:async b=>{const g=byId(b.dataset.id);await saveMemo();BIG.starting(g);if(await api('launch',{id:g.id,back:BIG.on()||HAND.on()})){MUSIC.pause();if(!BIG.on())say('Starting '+g.title)}else BIG.starting()},
   random:()=>{const skip=$('#skipdone')?.checked,l=visible().filter(g=>!skip||!isDone(g)),r=l.filter(g=>!g.need),p=r.length?r:l;if(!p.length)return say(skip&&visible().length?'You have completed them all. Untick the box to pick from everything.':'There are no games to pick from yet.');const g=p[Math.random()*p.length|0];location.hash='#/game/'+g.id;say('The cat put its paw on this one.')},
   sample:()=>{sample=true;draw();scrollTo(0,0)},unsample:()=>{sample=false;dupes=null;F.sys='';location.hash='#/';draw()},
   // library
@@ -475,7 +475,7 @@ const acts={...MUSEUM.acts,...ROULETTE.acts,...WISHLIST.acts,...PEOPLE.acts,...C
   resetinfo:async()=>{const id=here();$('#dlg').close();delete abouts[id];if(await api('resetinfo',{id})){await quiet();delete abouts[id];about(id)}},
   collect:()=>{const g=byId(here()),cs=collections();pop('Collections',`${cs.map(c=>`<label class="check"><input type="checkbox" name="${c.id}" ${c.games.includes(g.id)?'checked':''}> ${esc(c.name)}</label>`).join('')}${field('+new',cs.length?'Or start a new one':'Name your first collection','','maxlength="40"')}`,'Save',async f=>{for(const c of cs)if(!!f[c.id]!=c.games.includes(g.id)&&!await api('collect',{id:c.id,games:[g.id],on:!!f[c.id]}))return;return f['+new'].trim()?api('newcollection',{name:f['+new'],games:[g.id]}):true})},
   // collections
-  newcoll:b=>pop('New collection',field('name','Name',b.dataset.name||'','required maxlength="40"'),'Create',async f=>{const r=await api('newcollection',f);if(r)location.hash='#/collection/'+r.collections.at(-1).id;return r}),
+  newcoll:b=>pop('New collection',field('name','Name',b.dataset.name||'','required maxlength="40"'),'Create',async f=>{const r=await api('newcollection',f);if(r)location.hash=(BIG.on()?'#/big':'#')+'/collection/'+r.collections.at(-1).id;return r}),
   renamecoll:b=>pop('Rename collection',field('name','Name',collected(b.dataset.id).name,'required maxlength="40"'),'Rename',f=>api('renamecollection',{id:b.dataset.id,name:f.name})),
   dropcoll:b=>pop(`Delete “${collected(b.dataset.id).name}”?`,'<p>Only the collection goes. Your games stay where they are.</p>','Delete',async()=>{const r=await api('dropcollection',{id:b.dataset.id});if(r)location.replace('#/collections');return r}),
   addgames:b=>{const c=collections().find(x=>x.id==b.dataset.id);pop(c.name,`<input id="pickq" type="search" placeholder="Find a game" aria-label="Find a game" autocomplete="off"><div class="pickgames">${visible().sort(T).map(g=>`<label class="check" data-t="${esc(plain(g.title))}"><input type="checkbox" name="${g.id}" ${c.games.includes(g.id)?'checked':''}> <span>${esc(g.title)} <span class="soft">${esc(sysOf(g)[0])}</span></span></label>`).join('')}</div>`,'Save',async f=>{const now=visible().map(g=>g.id),add=now.filter(i=>f[i]&&!c.games.includes(i)),drop=now.filter(i=>!f[i]&&c.games.includes(i));if(drop.length&&!await api('collect',{id:c.id,games:drop,on:false}))return;return add.length?api('collect',{id:c.id,games:add,on:true}):true})},
@@ -548,43 +548,29 @@ addEventListener('hashchange',async()=>{
   const m=$('#memo');if(m){const g=byId(at.split('/')[2]);if(g&&m.value.trim()!=g.note){g.note=m.value.trim();if(!sample)ask('game',{id:g.id,note:g.note})}}
   at=location.hash;tip.hidden=true;if(route().page!='library'&&route().page!='game'){F.q='';$('#q').value=''}if(route().page=='duplicates')dupes=null;MUSIC.leave();
   if($('dialog[open]'))$('dialog[open]').close();
-  const y=spots[at]||0;if(!['hand','library','game','store','storegame'].includes(route().page))limit=120;draw();if(HAND.on())return;const jump=['library','wishlist','secrets','collection','history','activity','soundtracks','news','store','emulators'].includes(route().page)&&y;scrollTo(0,jump||0);
+  const y=spots[at]||0;if(!['hand','big','library','game','store','storegame'].includes(route().page))limit=120;draw();if(HAND.on()||BIG.own())return;const jump=['library','wishlist','secrets','collection','history','activity','soundtracks','news','store','emulators'].includes(route().page)&&y;scrollTo(0,jump||0);
 });
 
 // Arrow keys and a controller both move to whatever is nearest in that direction.
 function move(dx,dy){
-  if($('#show').open&&dx){MUSEUM.step(dx);return}
-  const root=$('dialog[open]')||(draft?$('#tune'):document),me=document.activeElement,l=[...root.querySelectorAll('a[href]:not([tabindex="-1"]),button:not(:disabled),select,input,textarea,summary')].filter(e=>e.offsetParent&&!e.classList.contains('quick'));
+  if($('#show').open&&dx&&!$('#osk').open){MUSEUM.step(dx);return}if(BIG.move(dx,dy))return;
+  const root=$('dialog[open]')||BIG.over()||(draft?$('#tune'):document),me=document.activeElement,l=[...root.querySelectorAll('a[href]:not([tabindex="-1"]),button:not(:disabled),select,input,textarea,summary')].filter(e=>e.offsetParent&&!e.disabled&&!e.classList.contains('quick'));
   if(!l.length)return;if(!me||me==document.body||!root.contains(me)){(root==document?$('main a[href]:not([tabindex="-1"]),main button'):l[0])?.focus();return}
   const a=me.getBoundingClientRect(),side=me.closest('#side'),ax=a.left+a.width/2,ay=a.top+a.height/2;let best,bs=1e9;
-  for(const e of l){if(e==me||dy&&!!e.closest('#side')!=!!side||dy<0&&e.closest('#top')&&scrollY>40&&!me.closest('#top'))continue;const b=e.getBoundingClientRect(),x=b.left+b.width/2-ax,y=b.top+b.height/2-ay,f=dx?dx>0?b.left-a.right+8:a.left-b.right+8:dy>0?b.top-a.bottom+8:a.top-b.bottom+8;if(f<0)continue;
+  for(const e of l){if(e==me||dy&&!!e.closest('#side')!=!!side||dy<0&&e.closest('#top,#bigtop')&&scrollY>40&&!me.closest('#top,#bigtop'))continue;const b=e.getBoundingClientRect(),x=b.left+b.width/2-ax,y=b.top+b.height/2-ay,f=dx?dx>0?b.left-a.right+8:a.left-b.right+8:dy>0?b.top-a.bottom+8:a.top-b.bottom+8;if(f<0)continue;
     const off=dx?Math.max(0,Math.abs(y)-(a.height+b.height)/2+6):Math.max(0,Math.abs(x)-(a.width+b.width)/2+6),s=f+off*3+Math.abs(dx?y:x)*.12;if(s<bs){bs=s;best=e}}
-  if(best){best.focus({preventScroll:true});best.scrollIntoView({block:best.closest('#top,#side')?'nearest':'center',inline:'nearest'})}
+  if(best){best.focus({preventScroll:true});best.scrollIntoView({block:best.closest('#top,#side,#bigtop')?'nearest':'center',inline:'nearest'})}
+  else if(dy&&BIG.on()&&root==document)scrollBy({top:dy*innerHeight*.4});
 }
-const goBack=()=>{if($('dialog[open]'))$('dialog[open]').close();else if(KIT.isOpen())KIT.close();else if(draft)acts.cancellook();else if(MUSEUM.shut());else if(HAND.on())HAND.back();else if(route().page!='home')acts.back()};
+const goBack=()=>{if($('dialog[open]'))$('dialog[open]').close();else if(KIT.isOpen())KIT.close();else if(draft)acts.cancellook();else if(MUSEUM.shut());else if(HAND.on())HAND.back();else if(BIG.on())BIG.back();else if(route().page!='home')acts.back()};
 document.addEventListener('keydown',e=>{
   const field=/INPUT|SELECT|TEXTAREA/.test(e.target.tagName),m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
-  if(m&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&(!field||e.target.type=='checkbox'||e.target.id=='q'&&e.key=='ArrowDown'||e.target.tagName=='SELECT'&&m[0])){e.preventDefault();move(...m)}
+  if(m&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&(!field||e.target.type=='checkbox'||e.target.type=='search'&&e.key=='ArrowDown'||e.target.tagName=='SELECT'&&m[0])){e.preventDefault();move(...m)}
   else if(e.key=='/'&&!field&&!$('dialog[open]')){e.preventDefault();$('#q').focus()}
   else if(e.key=='Escape'&&!$('dialog[open]')){if(field)e.target.blur();else goBack()}
 });
-// What each button does can be changed, see hand.js.
+// The controller is read in pads.js.
 const DIR={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
-let held={},gone=true;
-setInterval(()=>{
-  const pads=[...navigator.getGamepads()].filter(Boolean);if(!pads.length||!S)return;
-  if(!document.hasFocus()){gone=true;return}
-  if(HAND.hears(pads)){gone=true;return}
-  const now=HAND.read(pads);
-  if(gone){gone=false;held={};for(const k in now)held[k]=1;return} // what is still held from a game that just closed counts for nothing here
-  for(const k in held)if(!now[k])held[k]=0;
-  for(const k in now){
-    held[k]=(held[k]||0)+1;if(held[k]!=1&&!(DIR[k]&&held[k]>6&&held[k]%2==0))continue;
-    if(HAND.press(k));else if(k=='select')document.activeElement.click();else if(k=='back')goBack();
-    else if(k=='prev'||k=='next'){const t=Object.keys(TITLES),i=t.indexOf(route().page),n=t[(i+(k=='next'?1:t.length-1))%t.length];location.hash='#/'+(n=='home'?'':n)}
-    else if(DIR[k])move(...DIR[k]);
-  }
-},60);
 
 api('state');
 (async function poll(){for(;;){await new Promise(r=>setTimeout(r,S?.busy?1200:S?.playing.length?3000:10000));if(!$('dialog[open]')||S?.busy)await api('state')}})();

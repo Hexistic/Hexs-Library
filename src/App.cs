@@ -19,7 +19,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Hex's Library")]
 [assembly: AssemblyProduct("Hex's Library")]
-[assembly: AssemblyVersion("3.3.0.0")]
+[assembly: AssemblyVersion("3.4.0.0")]
 #if !LINUX
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2")]
 #endif
@@ -108,7 +108,7 @@ namespace HexsLibrary
                     }
                     Load();
                     token = Guid.NewGuid().ToString("N");
-                    foreach (var f in new[] { "index.html", "app.css", "app.js", "judge.js", "museum.js", "museum.css", "roulette.js", "roulette.css", "wishlist.js", "wishlist.css", "people.js", "compare.js", "music.js", "news.js", "more.css", "store.js", "center.js", "downloads.js", "platform.css", "aims.js", "health.js", "files.js", "scenes.js", "scenes.css", "hand.js", "hand.css", "secrets.js", "foryou.js", "showcase.js", "plus.css", "cinema.js", "characters.js", "cinema.css", "kit.js", "settings.js", "settings.css" })
+                    foreach (var f in new[] { "index.html", "app.css", "app.js", "judge.js", "museum.js", "museum.css", "roulette.js", "roulette.css", "wishlist.js", "wishlist.css", "people.js", "compare.js", "music.js", "news.js", "more.css", "store.js", "center.js", "downloads.js", "platform.css", "aims.js", "health.js", "files.js", "scenes.js", "scenes.css", "pads.js", "hand.js", "hand.css", "big.js", "big.css", "secrets.js", "foryou.js", "showcase.js", "plus.css", "cinema.js", "characters.js", "cinema.css", "kit.js", "settings.js", "settings.css" })
                         using (var s = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(f), Encoding.UTF8))
                             pages["/" + (f == "index.html" ? "" : f)] = Encoding.UTF8.GetBytes(s.ReadToEnd().Replace("%TOKEN%", token).Replace("%OS%", Os.Id).Replace("%VERSION%", Updates.Now.ToString()));
                     File.Delete(LookPath("bg-draft"));
@@ -139,6 +139,7 @@ namespace HexsLibrary
                         Downloads.Rest();
                         lock (Gate) closed = true; // from here on nothing of this version writes to the library any more
                     }
+                    PadRest();
                     listener.Close();
 #if !LINUX
                     mutex.ReleaseMutex();

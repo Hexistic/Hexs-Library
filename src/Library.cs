@@ -151,6 +151,9 @@ namespace HexsLibrary
         public Dictionary<string, string> secrets = new Dictionary<string, string>(); // entries of the secrets encyclopedia, "found" or "want"
         public bool secretsOpen;                             // show spoilers without asking
 
+        public PadSet pads = new PadSet();                   // controllers, see Pads.cs
+        public Big big = new Big();                          // Big Screen Mode
+
         /// Anything here means the game must be remembered even if its file goes away.
         public bool Worth(Game g)
         {
@@ -228,13 +231,13 @@ namespace HexsLibrary
             upAt = upAt ?? ""; upFrom = upFrom ?? ""; volumes = volumes ?? new Dictionary<string, string>();
             foreach (var g in games.Concat(past)) { g.lost = g.lost ?? ""; g.lostAt = g.lostAt ?? ""; g.lostWhy = g.lostWhy ?? ""; g.lostOf = g.lostOf ?? ""; g.print = g.print ?? ""; }
             foreach (var g in past) g.lost = "";
-            scene = Scenes.Clean(scene); hand = Hand.Clean(hand); secrets = Secrets.Clean(secrets);
+            scene = Scenes.Clean(scene); hand = Hand.Clean(hand); secrets = Secrets.Clean(secrets); pads = PadSet.Clean(pads, hand); big = Big.Clean(big);
             shows = Personal.Clean(shows); passed = passed ?? new List<string>();
             foreach (var p in people)
             {
                 p.page = Media.Clean(p.page); p.castFavs = p.castFavs ?? new List<string>(); p.castNotes = p.castNotes ?? new Dictionary<string, string>();
                 p.castSets = Clean(p.castSets); p.castSeen = (p.castSeen ?? new List<CastSeen>()).Where(x => x != null && x.id != null).ToList();
-                p.scene = Scenes.Clean(p.scene); p.hand = Hand.Clean(p.hand); p.secrets = Secrets.Clean(p.secrets);
+                p.scene = Scenes.Clean(p.scene); p.hand = Hand.Clean(p.hand); p.secrets = Secrets.Clean(p.secrets); p.pads = PadSet.Clean(p.pads, p.hand); p.big = Big.Clean(p.big);
                 p.shows = Personal.Clean(p.shows); p.passed = p.passed ?? new List<string>();
                 foreach (var m in p.mine.Values) m.aims = Personal.Clean(m.aims);
             }
@@ -265,7 +268,7 @@ namespace HexsLibrary
     /// Times games while they run. What is running is noted on disk every few seconds, so time survives a crash or restart.
     public static class Play
     {
-        public class Live : Session { public int pid; public long procStart; public string beat, emu, with; }
+        public class Live : Session { public int pid; public long procStart; public string beat, emu, with; public bool back; } // back: the library's window takes the screen again afterwards
 
         static readonly List<Live> live = new List<Live>();
         static string File_ { get { return Path.Combine(App.DataDir, "playing.json"); } }
@@ -292,9 +295,9 @@ namespace HexsLibrary
             }
         }
 
-        public static void Begin(Game g, string emuName, string with, Func<Process> start)
+        public static void Begin(Game g, string emuName, string with, bool back, Func<Process> start)
         {
-            var l = new Live { id = Guid.NewGuid().ToString("N"), game = g.id, title = g.title, sys = g.sys, sysName = g.sysName, emu = emuName, with = with };
+            var l = new Live { id = Guid.NewGuid().ToString("N"), game = g.id, title = g.title, sys = g.sys, sysName = g.sysName, emu = emuName, with = with, back = back };
             lock (App.Gate)
             {
                 if (live.Any(x => x.game == g.id)) throw new UserError(g.title + " is already running.");
@@ -316,6 +319,13 @@ namespace HexsLibrary
             var front = new Thread(() => { try { using (var q = Process.GetProcessById(l.pid)) App.BringForward(q); } catch (Exception) { } }) { IsBackground = true };
             front.Start();
             Follow(p, l, true);
+        }
+
+        /// Puts a running game in front again.
+        public static void Front(string game)
+        {
+            int pid; lock (App.Gate) { var l = live.FirstOrDefault(x => x.game == game); if (l == null) return; pid = l.pid; }
+            try { using (var p = Process.GetProcessById(pid)) App.BringForward(p); } catch (ArgumentException) { } catch (InvalidOperationException) { } // it has just closed
         }
 
         static void Follow(Process p, Live l, bool ours)
@@ -354,6 +364,7 @@ namespace HexsLibrary
                     Finish(l);
                     Interlocked.Decrement(ref Running);
                     p.Dispose();
+                    if (l.back) App.ComeBack(l.pid);
                 }
             }) { IsBackground = true };
             t.Start();

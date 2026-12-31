@@ -1,42 +1,18 @@
 'use strict';
 // Handheld Mode: the same library, laid out for a small screen and a controller. It is a page like the others ("#/hand/..."), so it always shows
-// what the library holds at that moment, and everything outside it stays as it was. This file also reads the controller, for both modes.
+// what the library holds at that moment, and everything outside it stays as it was. The controller is read in pads.js.
 const HAND=(()=>{
 const here_=()=>route(),on=()=>route().page=='hand',set=()=>S.look.hand;
 const part=()=>{const r=here_();return{at:r.id||'home',id:r.id2}},to=(a,b)=>'#/hand'+(a&&a!='home'?'/'+a:'')+(b?'/'+encodeURIComponent(b):'');
 const TABS=[['home','Home','home'],['library','Library','library'],['collections','Collections','collections'],['secrets','Secrets','secrets'],['search','Search','search'],['menu','Menu','settings']];
 const tabOf=p=>({collection:'collections',game:from,controls:'menu',profiles:'menu',secretsof:'secrets'})[p]||p;
-let from='home',query='',sort='title',spot={},last_='',trail=[],battery=null,listen=null;
+let from='home',query='',sort='title',spot={},last_='',trail=[],battery=null,waits='';
 
 // ---------- the controller ----------
-const DOES={select:['Select',0],back:['Back',1],play:['Play the game in focus',2],fav:['Favorite',3],prev:['Section before',4],next:['Section after',5],less:['Console or game before',6],more:['Console or game after',7],menu:['Menu',9],search:['Search',8],up:['Up',12],down:['Down',13],left:['Left',14],right:['Right',15]};
-const NAMES={xbox:['A','B','X','Y','LB','RB','LT','RT','View','Menu','Left stick','Right stick','Up','Down','Left','Right','Guide'],ps:['Cross','Circle','Square','Triangle','L1','R1','L2','R2','Create','Options','L3','R3','Up','Down','Left','Right','PS'],nin:['B','A','Y','X','L','R','ZL','ZR','\u2212','+','Left stick','Right stick','Up','Down','Left','Right','Home']};
-let padKind='xbox',seenPad=false;
-const kindOf=id=>/054c|playstation|dualsense|dualshock|wireless controller/i.test(id)&&!/045e|xbox/i.test(id)?'ps':/057e|nintendo|joy-con|pro controller/i.test(id)?'nin':'xbox';
-const btn=does=>S?.look.hand.map[does]??DOES[does][1],nameOf=n=>(NAMES[S.look.hand.pad||padKind][n])||'Button '+(n+1);
-const down=(p,n)=>{const b=p.buttons[n];return!!b&&(b.pressed||b.value>.5)};
-/// What is being held now, on any controller that is connected.
-function read(pads){
-  const now={};let used=null;
-  for(const p of pads){for(const k in DOES)if(down(p,btn(k))){now[k]=true;used=p}const[x=0,y=0,,v=0]=p.axes;if(x<-.6){now.left=true;used=p}if(x>.6){now.right=true;used=p}if(y<-.6){now.up=true;used=p}if(y>.6){now.down=true;used=p}if(on()&&p.mapping=='standard'&&Math.abs(v)>.25&&!$('dialog[open]'))scrollBy(0,v*46)}
-  const p=used||pads[0],k=kindOf(p.id);if(!seenPad||used&&k!=padKind){seenPad=true;padKind=k;if(S&&on())hints()}
-  return now;
-}
-/// While a button is being chosen, the next one pressed is the answer. True as long as that lasts.
-function hears(pads){
-  if(!listen)return false;const any=pads.flatMap(p=>p.buttons.map((b,i)=>down(p,i)?i:-1)).filter(i=>i>=0);
-  if(!listen.ready){if(!any.length)listen.ready=true;return true}
-  if(Date.now()>listen.until){listen=null;draw(true);return true}
-  if(!any.length)return true;
-  const k=listen.k,n=any[0],map={},was=btn(k);for(const d in DOES)map[d]=btn(d);const other=Object.keys(map).find(d=>d!=k&&map[d]==n);map[k]=n;if(other)map[other]=was;for(const d in map)if(map[d]==DOES[d][1])delete map[d];
-  listen={drain:true,until:0,ready:false};waitUp();ask('handsave',{map}).then(r=>{if(r){S=r;draw(true);say(other?`${nameOf(n)}: ${DOES[k][0].toLowerCase()}. ${DOES[other][0]} is on ${nameOf(was)} now.`:`${nameOf(n)}: ${DOES[k][0].toLowerCase()}.`)}});
-  return true;
-}
-/// The press that chose a button shouldn't do anything else.
-function waitUp(){const t=setInterval(()=>{const l=[...navigator.getGamepads()].filter(Boolean);if(!l.some(p=>p.buttons.some((b,i)=>down(p,i)))){listen=null;clearInterval(t);if(S)draw(true)}},50)}
+const DOES=PADS.does;
 /// Buttons that only mean something here. True when it was one of them.
 function press(k){
-  if(!on())return false;note();
+  if(!on()||k=='home'&&!$('dialog[open]')&&(location.hash=to('home')))return on();note();
   if($('dialog[open]'))return!(k in DIR||['select','back'].includes(k)); // only moving, choosing and leaving
   const p=part();
   if(k=='prev'||k=='next')tab(k=='next'?1:-1);
@@ -60,10 +36,10 @@ function step(d){
 }
 let ring=[]; // the games of the shelf a game was opened from
 function back(){
-  const p=part();if(p.at=='home')return say(`${seenPad?nameOf(btn('menu')):'Menu'} has the way back to the full library.`);
+  const p=part();if(p.at=='home')return say(`${PADS.by()=='pad'?PADS.word('menu'):'Menu'} has the way back to the full library.`);
   trail.pop();const was=trail.pop();location.hash=p.at!='game'&&!['collection','secretsof','controls','profiles'].includes(p.at)?to('home'):was||to('home');
 }
-function enter(){if(on())return;spot={};trail=[];if(set().full&&!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});location.hash=to('home')}
+function enter(){if(on())return;BIG.off();spot={};trail=[];if(set().full&&!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});location.hash=to('home')}
 function leave(go){if(document.fullscreenElement&&set().full)document.exitFullscreen?.().catch(()=>{});location.hash=go||'#/'}
 /// Asked once, when the window has just opened.
 function first(){if(set().start&&!location.hash.replace(/^#\/?/,''))location.replace(to('home'))}
@@ -131,21 +107,20 @@ menu(){
   ${big('rescan','refresh',S.busy||'Look for new games','Checks your game folders')}${m?big('handquiet','soundtracks','Stop the music','A soundtrack is playing'):''}${FILES.count()?big('handfull','files',`${n1(FILES.count(),'game')} with a file problem`,'Opens Game Files in the full library','data-id="#/files"'):''}${n?big('handfull','update',`Version ${n.version} is available`,'Opens the updates in the full library','data-id="#/settings"'):''}</div>`;
 },
 controls(){
-  const h=set();return `<div class="h-head"><h1>Controller buttons</h1><p class="soft">${seenPad?'Choose one, then press the button you want for it.':'Connect a controller and press any button on it. Then choose one of these.'}</p></div><div class="h-list two">${Object.entries(DOES).map(([k,d])=>`<button class="h-item" data-do="handmap" data-id="${k}" data-k="m${k}"${k=='select'?' data-first':''}><span><b>${d[0]}</b></span>${listen?.k==k?'<em class="hot">Press a button...</em>':`<kbd>${esc(nameOf(btn(k)))}</kbd>`}</button>`).join('')}
-  ${pick_('pad','Button names','What the hints on screen call them',h.pad,[['','Go by the controller'],['xbox','Xbox'],['ps','PlayStation'],['nin','Nintendo']])}${big('handswap','','Swap select and back','For controllers with A on the right')}${big('handunmap','','Back to the usual buttons',Object.keys(h.map).length?n1(Object.keys(h.map).length,'button')+' changed':'Nothing is changed')}</div><p class="soft">The left stick always moves around, and the right one scrolls. These buttons count in the full library as well.</p>`;
+  const h=set(),k=PADS.make();return `<div class="h-head"><h1>Controller buttons</h1><p class="soft">${PADS.seen()?'Choose one, then press the button you want for it.':'Connect a controller and press any button on it. Then choose one of these.'}</p></div><div class="h-list two">${Object.entries(DOES).map(([d,x])=>`<button class="h-item" data-do="handmap" data-id="${d}" data-k="m${d}"${d=='select'?' data-first':''}><span><b>${x[0]}</b></span>${waits==d&&PADS.listening()?'<em class="hot">Press a button...</em>':PADS.face(PADS.btn(d,k))}</button>`).join('')}
+  ${pick_('pad','Button names','What the hints on screen call them',h.pad,[['','Go by the controller'],['xbox','Xbox'],['ps','PlayStation'],['nin','Nintendo']])}${big('handswap','','Swap select and back','For controllers with A on the right')}${big('handunmap','','Back to the usual buttons',S.look.pads.use[k]?'You have a layout of your own':'Nothing is changed')}${big('#/controllers','emulators','More about controllers','Layouts, a button test and more. Opens in the full library')}</div><p class="soft">The left stick always moves around, and the right one scrolls. These buttons count in the full library as well.</p>`;
 },
 profiles:()=>`<div class="h-head"><h1>Who is playing?</h1></div><div class="h-list two">${S.people.map((p,i)=>big('handprofile','characters',p.name||'You',p.id==S.me?'In use':'',`data-id="${p.id}"${p.id==S.me?' data-first':''}`)).join('')}</div>`};
 const tile_=c=>`<a class="h-tile" href="${to('collection',c.id)}" data-k="ht${c.id}"><span class="h-fan">${c.list.slice(0,3).map(cover).join('')||ic('collections')}</span><b>${esc(c.name)}</b><span>${n1(c.list.length,'game')}</span></a>`;
 
 const HINTS=()=>{const p=part().at,l=[['select','Select'],['back',p=='home'?'':'Back']];if(['home','library','collection','game'].includes(p))l.push(['play','Play'],['fav','Favorite']);if(p=='search')l.push(['play','Space'],['fav','Delete']);if(p=='library')l.push(['more','Next console']);if(p=='game'&&ring.length>1)l.push(['more','Next game']);l.push(['menu','Menu']);return l.filter(x=>x[1])};
-const KEYS={select:'Enter',back:'Esc',play:'P',fav:'F',menu:'M',more:'Page Down',prev:'Q',next:'E',less:'Page Up',search:'/'};
-const label=k=>seenPad?nameOf(btn(k)):KEYS[k];
-function hints(){const e=$('.h-foot');if(e)e.innerHTML=HINTS().map(([k,t])=>`<span><kbd>${esc(label(k))}</kbd>${t}</span>`).join('');$$('.h-sh').forEach(e=>e.textContent=label(e.dataset.k_))}
+const label=k=>PADS.prompt(k);
+function hints(){const e=$('.h-foot');if(e&&on())e.innerHTML=HINTS().map(([k,t])=>`<span>${label(k)}${t}</span>`).join('');$$('.h-sh').forEach(e=>e.innerHTML=label(e.dataset.k_))}
 const clock=()=>new Date().toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})+(battery&&(!battery.charging||battery.level<1)?`, ${Math.round(battery.level*100)}%${battery.charging?' charging':''}`:'');
 setInterval(()=>{const e=$('.h-clock');if(e)e.textContent=clock()},15000);navigator.getBattery?.().then(b=>battery=b,()=>{});
 function page(){
   sort=store('handsort')||sort;const p=part(),h=set(),r=document.documentElement;if(!['game','secretsof'].includes(p.at))from=tabOf(p.at);
-  return `<header class="h-top"><kbd class="h-sh" data-k_="prev">${esc(label('prev'))}</kbd><nav aria-label="Sections">${tabs().map(([k,t,i])=>`<a href="${to(k)}" tabindex="-1" ${tabOf(p.at)==k?'aria-current="page"':''}>${ic(i)}<span>${t}</span></a>`).join('')}</nav><kbd class="h-sh" data-k_="next">${esc(label('next'))}</kbd><span class="h-clock">${clock()}</span></header><div class="h-body">${(SCREENS[p.at]||SCREENS.home)()}</div><footer class="h-foot">${HINTS().map(([k,t])=>`<span><kbd>${esc(label(k))}</kbd>${t}</span>`).join('')}</footer>`;
+  return `<header class="h-top"><span class="h-sh" data-k_="prev">${label('prev')}</span><nav aria-label="Sections">${tabs().map(([k,t,i])=>`<a href="${to(k)}" tabindex="-1" ${tabOf(p.at)==k?'aria-current="page"':''}>${ic(i)}<span>${t}</span></a>`).join('')}</nav><span class="h-sh" data-k_="next">${label('next')}</span><span class="h-clock">${clock()}</span></header><div class="h-body">${(SCREENS[p.at]||SCREENS.home)()}</div><footer class="h-foot">${HINTS().map(([k,t])=>`<span>${label(k)}${t}</span>`).join('')}</footer>`;
 }
 /// After every drawing: the frame of the window, and something in focus to start from.
 function after(){
@@ -173,8 +148,8 @@ document.addEventListener('change',e=>{if(e.target.id=='handstart')save({start:e
 document.addEventListener('fullscreenchange',()=>{if(S&&on()&&part().at=='menu')draw(true)});
 const save=async b=>{const r=await ask('handsave',b);if(r){S=r;draw(true)}return r};
 
-return{on,read,hears,press,back,enter,first,after,page,to,plain:()=>set().look!='full',bare:()=>on()&&set().look=='light',sys:()=>{const p=part();return p.at=='library'?p.id:p.at=='game'?byId(p.id)?.sys:''},
-  moved:id=>{if(part().at=='game'&&part().id!=id)location.replace(to('game',id));else draw(true)},title:()=>'Handheld Mode',btn:k=>DOES[k][1],names:()=>nameOf,acts:{
+return{on,hints,press,back,enter,first,after,page,to,plain:()=>set().look!='full',bare:()=>on()&&set().look=='light',sys:()=>{const p=part();return p.at=='library'?p.id:p.at=='game'?byId(p.id)?.sys:''},
+  moved:id=>{if(part().at=='game'&&part().id!=id)location.replace(to('game',id));else draw(true)},acts:{
   handon:()=>enter(),handleave:()=>leave(),handfull:b=>leave(b.dataset.id),
   handscreen:()=>{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>say('Press F11 on a keyboard for full screen.'))},
   handflip:b=>save({[b.dataset.id]:!set()[b.dataset.id]}),handnext:b=>save({[b.dataset.id]:b.dataset.v}),
@@ -182,8 +157,8 @@ return{on,read,hears,press,back,enter,first,after,page,to,plain:()=>set().look!=
   handkey:b=>key(b.dataset.id),handfav:b=>fav(byId(b.dataset.id)),
   handstatus:b=>api('game',{id:b.dataset.id,status:b.dataset.v}),handrate:async b=>{await api('game',{id:b.dataset.id,rating:+b.dataset.v});const e=document.activeElement;if(!e||e==document.body)$('.h-rate button:not(:disabled)')?.focus()},
   handcols:b=>{const id=b.dataset.id,cs=collections();if(sample)return say('These are sample games. Connect an emulator to use your own.');pop('Collections',cs.length?cs.map(c=>`<label class="check"><input type="checkbox" name="${c.id}" ${c.games.includes(id)?'checked':''}> ${esc(c.name)}</label>`).join(''):'<p>You have none yet. This starts one called “Games to Finish” with this game in it.</p>','Save',async f=>{if(!cs.length)return api('newcollection',{name:'Games to Finish',games:[id]});for(const c of cs)if(!!f[c.id]!=c.games.includes(id)&&!await api('collect',{id:c.id,games:[id],on:!!f[c.id]}))return;return true});$('#dlg input,#dlg .go').focus()},
-  handmap:b=>{if(!seenPad)return say('Connect a controller and press any button on it first.');listen={k:b.dataset.id,ready:false,until:Date.now()+8000};draw(true)},
-  handswap:()=>save({map:{...set().map,select:btn('back'),back:btn('select')}}),handunmap:()=>save({map:{},pad:''}),
+  handmap:b=>{if(!PADS.seen())return say('Connect a controller and press any button on it first.');const d=b.dataset.id;waits=d;PADS.hear(n=>{waits='';if(n<0)draw(true);else PADS.assign(PADS.make(),d,n)},Date.now()+8000);draw(true)},
+  handswap:()=>PADS.assign(PADS.make(),'select',PADS.btn('back',PADS.make())),handunmap:()=>PADS.usual(PADS.make()),
   handquiet:()=>{MUSIC.pause();draw(true)},handprofile:async b=>{if(b.dataset.id==S.me)return location.hash=to('home');const r=await api('profileuse',{id:b.dataset.id});if(r){spot={};location.hash=to('home')}},
 }};
 })();

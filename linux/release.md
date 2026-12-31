@@ -1,6 +1,6 @@
-Hex's Library 3.3 for Linux: missing game files are noticed, backgrounds can move, and there is a Handheld Mode and an encyclopedia of secrets. **It is a beta:** it passes automatic tests, but it hasn't been used much on real desktops yet.
+Hex's Library 3.4 for Linux: a Big Screen Mode for the TV, and support for PlayStation and Xbox controllers. **It is a beta:** it passes automatic tests, but it hasn't been used much on real desktops yet.
 
-Looking for Windows? Get [Hex's Library 3.3](https://github.com/Hexistic/Hexs-Library/releases/tag/v3.3).
+Looking for Windows? Get [Hex's Library 3.4](https://github.com/Hexistic/Hexs-Library/releases/tag/v3.4).
 
 ## How to start it
 
@@ -16,6 +16,7 @@ It needs 64-bit Linux on an Intel or AMD processor.
 - The Emulator Center installs 13 of the 16 emulators. ares, Stella and ScummVM come from your app store or Flathub.
 - Emulators from Flathub may need permission to see your games folder.
 - If an emulator needs something your system doesn't have, the library tells you what.
+- The light bar and trigger resistance of a DualSense can only be set in the Windows version.
 - No commercial games or BIOS files are included.
 
 ## What was tested

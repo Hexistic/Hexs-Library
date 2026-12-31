@@ -50,8 +50,8 @@ let run=null,frame=0;                 // run: what is on now
 const less=matchMedia('(prefers-reduced-motion:reduce)');
 const cfg=()=>trial||look().scene;
 /// Which one belongs behind the page that is open: a console's own on its pages, otherwise the usual one.
-function kindNow(){if(HAND.bare())return''; const s=cfg(),r=route(),sys=trial?.see??(r.page=='library'?F.sys:r.page=='game'?byId(r.id)?.sys:r.page=='hand'?HAND.sys():''),k=sys&&s.bySys[sys]||s.kind;return k=='none'||!k||known(k)?k:''}
-const moving=()=>{const m=cfg().motion;return m!='off'&&!(less.matches&&m!='on')&&!S.look.scene.calm&&!(HAND.on()&&HAND.plain())};
+function kindNow(){if(HAND.bare()||BIG.bare())return''; const s=cfg(),r=route(),sys=trial?.see??(r.page=='library'?F.sys:r.page=='game'?byId(r.id)?.sys:r.page=='hand'?HAND.sys():r.page=='big'?BIG.sys():''),k=sys&&s.bySys[sys]||s.kind;return k=='none'||!k||known(k)?k:''}
+const moving=()=>{const m=cfg().motion;return m!='off'&&!(less.matches&&m!='on')&&!S.look.scene.calm&&!(HAND.on()&&HAND.plain())&&!(BIG.on()&&BIG.calm())};
 /// Whether it may move at this moment.
 const awake=()=>!document.hidden&&!S?.playing.length&&!$('#show')?.open;
 

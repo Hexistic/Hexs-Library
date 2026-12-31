@@ -69,6 +69,8 @@ namespace HexsLibrary
         public Hand hand = new Hand();
         public Dictionary<string, string> secrets = new Dictionary<string, string>();
         public bool secretsOpen;
+        public PadSet pads = new PadSet();
+        public Big big = new Big();
 
         static readonly KeyValuePair<FieldInfo, FieldInfo>[] twins = typeof(Person).GetFields(BindingFlags.Public | BindingFlags.Instance)
             .Where(f => f.Name != "id" && f.Name != "made" && f.Name != "mine").Select(f => new KeyValuePair<FieldInfo, FieldInfo>(f, typeof(Db).GetField(f.Name))).ToArray();

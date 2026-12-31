@@ -72,7 +72,7 @@ namespace HexsLibrary
                     Data.me, people = Data.people.Select(p => new { p.id, name = p.id == Data.me ? Data.name : p.name, meV = p.id == Data.me ? Data.meV : p.meV, accent = p.id == Data.me ? Data.accent : p.accent }).ToArray(),
                     Data.feedV, Data.musicV, tracks = Data.tracks.Count, fresh = Data.won.Where(w => !w.seen).Select(w => w.id).ToArray(),
                     Data.fullscreen, Data.storeKnown, Data.autoArt, Data.autoInfo, Data.histV, Data.visits, Data.shows, Data.passed, Data.page, Data.secrets, Data.secretsOpen, Data.castFavs, Data.castSets, Data.castNotes, Data.castSeen, Data.cast, Data.castFound, Data.castArt,
-                    look = new { Data.name, Data.meV, Data.theme, Data.accent, Data.bgColor, Data.bgV, Data.bgOn, Data.bgBright, Data.bgBlur, Data.bgOpacity, Data.scene, Data.hand },
+                    look = new { Data.name, Data.meV, Data.theme, Data.accent, Data.bgColor, Data.bgV, Data.bgOn, Data.bgBright, Data.bgBlur, Data.bgOpacity, Data.scene, Data.hand, Data.pads, Data.big },
                     folders = Data.folders.Select(f => new { path = f, missing = !Directory.Exists(f) }).ToArray(), filesAt = Lost.At,
                     systems = Systems.All.Select(s => new { id = s.Id, name = s.Name }).ToArray(),
                     Data.sysEmu, Data.wheel, seen = Picked, Data.wishCats, Data.wishMoved, wishes = WishState(),
@@ -477,7 +477,7 @@ namespace HexsLibrary
                         return new { url };
                     }
                 case "launch":
-                    Launch(Find(Str(a, "id")));
+                    Launch(Find(Str(a, "id")), Str(a, "back") == "True");
                     return State();
 
                 // ----- collections -----
@@ -532,7 +532,7 @@ namespace HexsLibrary
                     MakeShortcut();
                     return State();
             }
-            object more = MuseumApi(name, a) ?? RouletteApi(name, a) ?? WishApi(name, a) ?? PeopleApi(name, a) ?? PersonalApi(name, a) ?? CastApi(name, a) ?? MediaApi(name, a) ?? LostApi(name, a) ?? SceneApi(name, a) ?? HandApi(name, a) ?? SecretApi(name, a) ?? HealthApi(name, a) ?? MusicApi(name, a) ?? CenterApi(name, a) ?? ShopApi(name, a) ?? (name == "news" ? News.Read(Str(a, "again") == "True") : null);
+            object more = MuseumApi(name, a) ?? RouletteApi(name, a) ?? WishApi(name, a) ?? PeopleApi(name, a) ?? PersonalApi(name, a) ?? CastApi(name, a) ?? MediaApi(name, a) ?? LostApi(name, a) ?? SceneApi(name, a) ?? HandApi(name, a) ?? PadApi(name, a) ?? SecretApi(name, a) ?? HealthApi(name, a) ?? MusicApi(name, a) ?? CenterApi(name, a) ?? ShopApi(name, a) ?? (name == "news" ? News.Read(Str(a, "again") == "True") : null);
             if (more != null) return more;
             throw new UserError("Unknown request.");
         }
@@ -615,7 +615,7 @@ namespace HexsLibrary
             }
         }
 
-        static void Launch(Game g)
+        static void Launch(Game g, bool back)
         {
             string file = Game.Disk(g.path);
             if (!File.Exists(file))
@@ -635,7 +635,8 @@ namespace HexsLibrary
             bool full;
             lock (Gate) full = Data.fullscreen;
             string args = Emulators.Arguments(s, g, full);
-            Play.Begin(g, s.name, s.id, () => Os.Launch(s.path, args));
+            PadRest();
+            Play.Begin(g, s.name, s.id, back, () => Os.Launch(s.path, args));
             SpinPlayed(g.id);
         }
     }

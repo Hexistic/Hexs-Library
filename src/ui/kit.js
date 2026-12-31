@@ -32,7 +32,7 @@ const ICON={
   list:'<path d="M7.500 5H17M7.500 10H17M7.500 15H17M3.500 5h.5M3.500 10h.5M3.500 15h.5"/>',
   refresh:'<path d="M16.500 10a6.500 6.500 0 1 1-2-4.700M16.800 3v3.500h-3.500"/>',
   folder:'<path d="M3 5h5l1.700 2H17v9H3z"/>',
-  minus:'<path d="M4 10h12"/>',hand:'<path d="M2.500 5.500h15v9h-15zM6.500 7.500h7v5h-7zM4.500 8.500v2M3.500 9.500h2M15.500 8.700h.01M15.500 11h.01"/>',secrets:'<path d="M12.300 3.300a4.300 4.300 0 1 0 0 8.600 4.300 4.300 0 0 0 0-8.600zM9.200 10.700 3 17M4.700 15.300l1.900 1.900M7 13l1.600 1.600M12.700 7.200h.01"/>',search:'<circle cx="8.500" cy="8.500" r="5"/><path d="M12.300 12.300 17 17"/>',full:'<path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/>',
+  screen:'<path d="M2.500 4h15v9.500h-15zM7 16.500h6M10 13.500v3"/>',minus:'<path d="M4 10h12"/>',hand:'<path d="M2.500 5.500h15v9h-15zM6.500 7.500h7v5h-7zM4.500 8.500v2M3.500 9.500h2M15.500 8.700h.01M15.500 11h.01"/>',secrets:'<path d="M12.300 3.300a4.300 4.300 0 1 0 0 8.600 4.300 4.300 0 0 0 0-8.600zM9.200 10.700 3 17M4.700 15.300l1.900 1.900M7 13l1.600 1.600M12.700 7.200h.01"/>',search:'<circle cx="8.500" cy="8.500" r="5"/><path d="M12.300 12.300 17 17"/>',full:'<path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/>',
   plus:'<path d="M10 4v12M4 10h12"/>',
   look:'<path d="M10 3a7 7 0 1 0 0 14c1.500 0 1.700-1 1.300-1.900-.5-1.300.3-2.400 1.700-2.400h1.600A2.400 2.400 0 0 0 17 10.200C17 6.200 14 3 10 3z"/><path d="M6.700 9h.01M9 6.300h.01M12.700 6.700h.01M6.900 12.500h.01"/>',
   keys:'<path d="M2.500 5.500h15v9h-15zM5.500 8.500h.01M8.500 8.500h.01M11.500 8.500h.01M14.500 8.500h.01M6.500 11.500h7"/>',
@@ -82,7 +82,7 @@ function menu(here,cons,mine,badge){
   const part=(id,t,inner,extra)=>`<div class="group${extra?' extra':''}"><h2><button data-do="shutgroup" data-g="${id}" data-k="g${id}" aria-expanded="${!shut[id]}">${t}${ic('down')}</button></h2>${shut[id]?'':inner}</div>`;
   const now=GROUPS.map(([t,l])=>{const inner=Object.entries(l).map(([k,x])=>a(k,x)).join('');return t?part(t,t,inner):`<div class="group">${inner}</div>`}).join('')+(cons?part('cons','Consoles',cons,1):'')+(mine?part('mine','Your collections',mine,1):'');
   const nav=$('#nav');if(nav.dataset.was!=now.length+hash(now)+''){nav.dataset.was=now.length+hash(now)+'';nav.innerHTML=now}
-  const foot=$('#foot'),f='<button id="hand-in" data-do="handon" data-k="handon" data-name="Handheld Mode" title="Handheld Mode (Ctrl+Shift+H)">'+ic('hand')+'<span>Handheld Mode</span></button>'+a('settings','Settings');if(foot.firstElementChild?.dataset.was!=f){foot.firstElementChild.innerHTML=f;foot.firstElementChild.dataset.was=f}
+  const foot=$('#foot'),f='<button id="big-in" data-do="bigon" data-k="bigon" data-name="Big Screen Mode" title="Big Screen Mode (Ctrl+Shift+B)">'+ic('screen')+'<span>Big Screen Mode</span></button><button id="hand-in" data-do="handon" data-k="handon" data-name="Handheld Mode" title="Handheld Mode (Ctrl+Shift+H)">'+ic('hand')+'<span>Handheld Mode</span></button>'+a('settings','Settings');if(foot.firstElementChild?.dataset.was!=f){foot.firstElementChild.innerHTML=f;foot.firstElementChild.dataset.was=f}
   size();
 }
 /// Brings the current entry into view when the page has changed.

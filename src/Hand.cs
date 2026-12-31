@@ -12,7 +12,7 @@ namespace HexsLibrary
         public string pad = "";                        // which names the buttons have: "" to go by the controller
         public Dictionary<string, int> map = new Dictionary<string, int>(); // buttons that aren't the usual ones, by what they do
 
-        public static readonly string[] Does = { "select", "back", "play", "fav", "prev", "next", "less", "more", "menu", "search", "up", "down", "left", "right" };
+        public static readonly string[] Does = { "select", "back", "play", "fav", "prev", "next", "less", "more", "menu", "search", "up", "down", "left", "right", "home" };
         public static Hand Clean(Hand h)
         {
             h = h ?? new Hand();
@@ -37,7 +37,7 @@ namespace HexsLibrary
             lock (Gate)
             {
                 var h = Data.hand;
-                if (a.ContainsKey("start")) h.start = Str(a, "start") == "True";
+                if (a.ContainsKey("start")) { h.start = Str(a, "start") == "True"; if (h.start) Data.big.start = false; }
                 if (a.ContainsKey("full")) h.full = Str(a, "full") == "True";
                 if (look != null) h.look = look;
                 if (size != null) h.size = size;

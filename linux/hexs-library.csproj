@@ -52,7 +52,10 @@
     <EmbeddedResource Include="../src/ui/files.js" LogicalName="files.js" />
     <EmbeddedResource Include="../src/ui/scenes.js" LogicalName="scenes.js" />
     <EmbeddedResource Include="../src/ui/scenes.css" LogicalName="scenes.css" />
+    <EmbeddedResource Include="../src/ui/pads.js" LogicalName="pads.js" />
     <EmbeddedResource Include="../src/ui/hand.js" LogicalName="hand.js" />
+    <EmbeddedResource Include="../src/ui/big.js" LogicalName="big.js" />
+    <EmbeddedResource Include="../src/ui/big.css" LogicalName="big.css" />
     <EmbeddedResource Include="../src/ui/hand.css" LogicalName="hand.css" />
     <EmbeddedResource Include="../src/ui/secrets.js" LogicalName="secrets.js" />
     <EmbeddedResource Include="../src/ui/foryou.js" LogicalName="foryou.js" />
