@@ -291,12 +291,14 @@ def update():
     import http.server, threading
     here = os.path.dirname(APP); files = {n: open(here + "/" + n + ".AppImage", "rb").read() for n in ("old", "new", "bad")}
     offer = {}
+    newer = subprocess.run([os.path.dirname(APP) + "/new.AppImage", "--version"], env=ENV, capture_output=True, text=True).stdout.strip()
+    check("the pretend newer version says which it is", re.fullmatch(r"3\.9(-beta\d+)?", newer), newer)
     class Pretend(http.server.BaseHTTPRequestHandler):
         def log_message(self, *a): pass
         def do_GET(self):
             if self.path == "/releases":
                 b = files[offer["file"]]; h = "0" * 64 if offer.get("wrong") else hashlib.sha256(b).hexdigest()
-                out = json.dumps([{"tag_name": "v3.9-linux-beta2", "name": "Pretend", "prerelease": True, "draft": False, "body": "- One thing", "html_url": "https://github.com/Hexistic/Hexs-Library/releases/tag/x", "published_at": "2026-12-30T10:00:00Z",
+                out = json.dumps([{"tag_name": "v" + newer.replace("-beta", "-linux-beta"), "name": "Pretend", "prerelease": True, "draft": False, "body": "- One thing", "html_url": "https://github.com/Hexistic/Hexs-Library/releases/tag/x", "published_at": "2026-12-30T10:00:00Z",
                     "assets": [{"name": "Hexs-Library-x86_64.AppImage", "state": "uploaded", "size": len(b), "digest": "sha256:" + h, "browser_download_url": "http://localhost:48123/file"}]}]).encode()
             else: out = files[offer["file"]]
             self.send_response(200); self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out)
@@ -306,7 +308,7 @@ def update():
     now = lambda: up(3) and call("state").get("up", {}).get("now")
     root = shelf(); p = start("--no-window"); check("it starts", up()); call("addfolder", path=root); quiet(150); g = call("state")["games"][0]; call("game", id=g["id"], note="keep me", rating=7); first, port = now(), base(); print("   version", first)
 
-    offer.update(file="new", wrong=True); u = call("upcheck"); check("a newer version is found", (u.get("latest") or {}).get("version") == "3.9-beta2" and not u["cannot"], u)
+    offer.update(file="new", wrong=True); u = call("upcheck"); check("a newer version is found", (u.get("latest") or {}).get("version") == newer and not u["cannot"], u)
     call("upnow"); wait(lambda: call("upstate")["state"] == "idle", 90); u = call("upstate"); check("a file with the wrong checksum is refused", "checksum" in u["error"] and same("old"), u["error"])
 
     offer.update(file="bad", wrong=False); call("upcheck"); r = call("upnow"); check("an update begins", not r.get("error"), r)
@@ -314,7 +316,7 @@ def update():
     check("with the library as it was", [x["note"] for x in call("state")["games"] if x["id"] == g["id"]] == ["keep me"])
 
     offer.update(file="new"); call("upcheck"); r = call("upnow"); check("the next one begins", not r.get("error"), r)
-    done = wait(lambda: now() == "3.9-beta2", 150, 1); check("the new version is running", done and same("new"), now()); check("at the same address, for the window that waits", base() == port, base())
+    done = wait(lambda: now() == newer, 150, 1); check("the new version is running", done and same("new"), now()); check("at the same address, for the window that waits", base() == port, base())
     s = call("state"); k = [x for x in s["games"] if x["id"] == g["id"]]; check("everything is still there", len(s["games"]) == 5 and k and k[0]["note"] == "keep me" and k[0]["rating"] == 7, k); check("and it says so", s["up"]["just"] == first, s["up"])
     check("it may run, and nothing is left behind", os.access(APP, os.X_OK) and wait(lambda: os.listdir(os.path.dirname(APP)) == [os.path.basename(APP)], 60, 1) and not os.path.exists(DATA + "/update"), os.listdir(os.path.dirname(APP)))
     log = DATA + "/errors.log"; check("nothing went wrong unseen", not os.path.exists(log), open(log).read()[:1500] if os.path.exists(log) else "")
